@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<style>
+  :root { --u: min(1vw, 1.7778vh); --font: -apple-system, "SF Pro Display", "Segoe UI", Roboto, "Amazon Ember", Helvetica, Arial, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #000; color: #fff; font-family: var(--font); }
+
+  .bg { position: fixed; inset: 0; background: #07070b; }
+  .bg .wash { position: absolute; inset: -20%; opacity: 0; transition: opacity .8s ease; }
+  .bg .wash.on { opacity: 1; }
+  .bg::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,.1) 0%, rgba(0,0,0,.55) 50%, rgba(0,0,0,.88) 100%); }
+
+  .screen { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; padding-top: calc(var(--u)*3.2); }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; padding: 0 calc(var(--u)*5); }
+  .hero { transition: opacity .2s; } .hero.fade { opacity: 0; }
+  .hero h1 { font-size: calc(var(--u)*4); font-weight: 700; letter-spacing: -.02em; line-height: 1.05; }
+  .hero p { margin-top: calc(var(--u)*.6); font-size: calc(var(--u)*1.4); color: rgba(255,255,255,.65); min-height: 1.3em; }
+  .clock { text-align: right; }
+  .clock .t { font-size: calc(var(--u)*2.5); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .clock .d { font-size: calc(var(--u)*1.15); color: rgba(255,255,255,.6); margin-top: calc(var(--u)*.2); }
+
+  .rows { flex: 1; margin-top: calc(var(--u)*3.4); overflow: hidden; }
+  .rows-inner { transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+  .row { margin-bottom: calc(var(--u)*2.2); }
+  .row h2 { font-size: calc(var(--u)*1.3); font-weight: 600; color: rgba(255,255,255,.5); padding: 0 calc(var(--u)*5);
+    margin-bottom: calc(var(--u)*.9); transition: color .3s; }
+  .row.active h2 { color: rgba(255,255,255,.95); }
+  .strip { display: flex; gap: calc(var(--u)*1.8); padding: calc(var(--u)*1.1) calc(var(--u)*5); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+
+  .tile { flex: 0 0 auto; width: calc(var(--u)*16); aspect-ratio: 16 / 9; border-radius: calc(var(--u)*1.1);
+    position: relative; overflow: hidden; background: #2a2a33;
+    box-shadow: 0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(0,0,0,.4);
+    transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s, opacity .2s; }
+  .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .tile.icon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6%; }
+  .tile.icon img { position: static; width: 34%; height: auto; aspect-ratio: 1; object-fit: contain; }
+  .tile .label { font-size: calc(var(--u)*1.35); font-weight: 600; text-align: center; padding: 0 8%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .tile .glyph { font-size: calc(var(--u)*3); line-height: 1; }
+  .tile .gloss { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(160deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.04) 40%, rgba(255,255,255,0) 60%); }
+  .tile.focus { transform: scale(1.13); z-index: 2;
+    box-shadow: 0 calc(var(--u)*1.5) calc(var(--u)*3) rgba(0,0,0,.65), 0 0 0 calc(var(--u)*.16) rgba(255,255,255,.6); }
+  .tile.moving { box-shadow: 0 0 0 calc(var(--u)*.3) #4da3ff, 0 calc(var(--u)*1.5) calc(var(--u)*3) rgba(0,0,0,.65); }
+  .tile.launch { transform: scale(1.03); opacity: .5; }
+
+  /* Options sheet (Menu ☰ button) */
+  .sheet { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+  .sheet.on { display: flex; }
+  .sheet .box { min-width: calc(var(--u)*30); background: rgba(38,38,48,.96); border-radius: calc(var(--u)*1.4); padding: calc(var(--u)*1.6); }
+  .sheet h3 { font-size: calc(var(--u)*1.6); margin-bottom: calc(var(--u)*1); padding: 0 calc(var(--u)*.6); }
+  .sheet .opt { font-size: calc(var(--u)*1.35); padding: calc(var(--u)*.9) calc(var(--u)*1.2); border-radius: calc(var(--u)*.7); color: rgba(255,255,255,.85); }
+  .sheet .opt.focus { background: #fff; color: #000; }
+
+  .hint { position: fixed; bottom: calc(var(--u)*1.6); left: 0; right: 0; text-align: center; z-index: 2;
+    font-size: calc(var(--u)*1); color: rgba(255,255,255,.35); }
+  .saver { position: fixed; inset: 0; z-index: 20; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s;
+    display: flex; align-items: center; justify-content: center; }
+  .saver.on { opacity: 1; }
+  .saver .t { font-size: calc(var(--u)*7); font-weight: 200; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <div class="bg"><div class="wash" id="washA"></div><div class="wash" id="washB"></div></div>
+  <div class="screen">
+    <div class="top">
+      <div class="hero" id="hero"><h1 id="heroTitle">Home</h1><p id="heroSub"></p></div>
+      <div class="clock"><div class="t" id="time"></div><div class="d" id="date"></div></div>
+    </div>
+    <div class="rows"><div class="rows-inner" id="rowsInner"></div></div>
+  </div>
+  <div class="hint" id="hint">☰ Menu button on a tile: add to Favorites, move, or hide</div>
+  <div class="sheet" id="sheet"><div class="box"><h3 id="sheetTitle"></h3><div id="sheetOpts"></div></div></div>
+  <div class="saver" id="saver"><div class="t" id="saverTime"></div></div>
+
+<script>
+(function () {
+  "use strict";
+  var IDLE_MS = 4 * 60 * 1000;
+  var STORE = "tvhome.v1";
+
+  // Well-known Fire TV packages, used only to pick sensible favorites the first time.
+  var STARTER_FAVS = ["com.netflix.ninja", "com.amazon.firetv.youtube", "com.google.android.youtube.tv", "com.amazon.avod",
+    "com.disney.disneyplus", "com.wbd.stream", "com.hbo.hbonow", "com.hulu.plus", "com.peacocktv.peacockandroid",
+    "com.plexapp.android", "org.jellyfin.androidtv", "com.spotify.tv.android", "com.apple.atve.amazon.appletv"];
+
+  // Outside the TV (previewing in a desktop browser) use pretend apps so the layout can be checked.
+  var native = typeof window.TV !== "undefined";
+  var TV = native ? window.TV : {
+    getApps: function () { return JSON.stringify([
+      { pkg: "com.netflix.ninja", name: "Netflix", banner: false, color: "#b20710" },
+      { pkg: "com.amazon.firetv.youtube", name: "YouTube", banner: false, color: "#c4302b" },
+      { pkg: "com.disney.disneyplus", name: "Disney+", banner: false, color: "#1d3b8f" },
+      { pkg: "com.hulu.plus", name: "Hulu", banner: false, color: "#13a05a" },
+      { pkg: "com.spotify.tv.android", name: "Spotify", banner: false, color: "#1a9e4a" },
+      { pkg: "com.plexapp.android", name: "Plex", banner: false, color: "#c48d00" },
+      { pkg: "org.example.weather", name: "Weather", banner: false, color: "#2f7fa8" },
+      { pkg: "org.example.files", name: "File Manager", banner: false, color: "#555a66" },
+      { pkg: "org.example.browser", name: "Silk Browser", banner: false, color: "#3a5d9a" }]); },
+    launch: function (p) { console.log("launch", p); }, openSettings: function () {}, openAmazonHome: function () {},
+    isTakeoverOn: function () { return false; }, openAccessibilitySettings: function () {}, version: function () { return "preview"; }
+  };
+
+  var state = load(), apps = [], byPkg = {}, rows = [], rowEls = [], pos = { r: 0, c: 0 };
+  var sheet = null, moving = false, washFlip = false, idleTimer = null, saverOn = false;
+
+  function $(id) { return document.getElementById(id); }
+  function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
+  function load() { try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch (e) { return null; } }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+
+  function refresh(keepPos) {
+    try { apps = JSON.parse(TV.getApps()) || []; } catch (e) { apps = []; }
+    apps.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    byPkg = {}; apps.forEach(function (a) { byPkg[a.pkg] = a; });
+    if (!state) {
+      var favs = STARTER_FAVS.filter(function (p) { return byPkg[p]; });
+      if (favs.length < 3) favs = apps.slice(0, 6).map(function (a) { return a.pkg; });
+      state = { favs: favs.slice(0, 8), hidden: [] }; save();
+    }
+    state.favs = state.favs.filter(function (p) { return byPkg[p]; });
+
+    var favSet = {}, hidSet = {};
+    state.favs.forEach(function (p) { favSet[p] = 1; });
+    state.hidden.forEach(function (p) { hidSet[p] = 1; });
+    rows = [];
+    if (state.favs.length) rows.push({ id: "favs", title: "Favorites", items: state.favs.map(appItem) });
+    var rest = apps.filter(function (a) { return !favSet[a.pkg] && !hidSet[a.pkg]; }).map(function (a) { return appItem(a.pkg); });
+    if (rest.length) rows.push({ id: "all", title: "All Apps", items: rest });
+    var sys = [];
+    if (native && !TV.isTakeoverOn()) sys.push({ kind: "takeover", name: "Finish setup", sub: "Turn on Home button takeover", glyph: "⚑", color: "#b8860b" });
+    sys.push({ kind: "settings", name: "Settings", sub: "Fire TV settings, inputs, network", glyph: "⚙", color: "#4a4f5c" });
+    sys.push({ kind: "amazon", name: "Amazon Home", sub: "The original Fire TV home screen", glyph: "⌂", color: "#2b3a55" });
+    rows.push({ id: "sys", title: "System", items: sys });
+    var hid = state.hidden.filter(function (p) { return byPkg[p]; }).map(appItem);
+    if (hid.length) rows.push({ id: "hidden", title: "Hidden", items: hid });
+
+    build();
+    if (keepPos) setFocus(pos.r, pos.c, true); else setFocus(0, 0, true);
+  }
+
+  function appItem(p) { var a = byPkg[p]; return { kind: "app", pkg: p, name: a.name, color: a.color, banner: a.banner }; }
+
+  function build() {
+    var inner = $("rowsInner"); inner.innerHTML = ""; rowEls = [];
+    rows.forEach(function (row) {
+      var rEl = el("section", "row"); rEl.appendChild(el("h2", null, row.title));
+      var strip = el("div", "strip");
+      row.items.forEach(function (it) { strip.appendChild(tileFor(it)); });
+      rEl.appendChild(strip); inner.appendChild(rEl);
+      rowEls.push({ row: rEl, strip: strip, tiles: strip.children });
+    });
+  }
+
+  function tileFor(it) {
+    var t = el("div", "tile");
+    var c = it.color || "#333";
+    if (it.kind === "app" && it.banner) {
+      t.style.background = c;
+      var img = el("img"); img.src = "https://tvhome.local/icon/" + encodeURIComponent(it.pkg); img.alt = "";
+      t.appendChild(img);
+    } else {
+      t.className += " icon";
+      t.style.background = "linear-gradient(145deg," + shade(c, 25) + "," + shade(c, -35) + ")";
+      if (it.kind === "app" && native) { var i2 = el("img"); i2.src = "https://tvhome.local/icon/" + encodeURIComponent(it.pkg); t.appendChild(i2); }
+      else if (it.glyph) t.appendChild(el("div", "glyph", it.glyph));
+      t.appendChild(el("div", "label", it.name));
+    }
+    t.appendChild(el("div", "gloss"));
+    return t;
+  }
+
+  function shade(hex, pct) {
+    var n = parseInt(hex.replace("#", ""), 16); if (isNaN(n)) return hex;
+    var f = function (v) { return Math.max(0, Math.min(255, Math.round(v + (pct > 0 ? (255 - v) : v) * pct / 100))); };
+    var r = f(n >> 16 & 255), g = f(n >> 8 & 255), b = f(n & 255);
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+
+  function setFocus(r, c, instant) {
+    if (!rowEls.length) return;
+    r = Math.max(0, Math.min(rowEls.length - 1, r));
+    c = Math.max(0, Math.min(rowEls[r].tiles.length - 1, c));
+    var old = document.querySelectorAll(".tile.focus, .tile.moving");
+    for (var i = 0; i < old.length; i++) old[i].classList.remove("focus", "moving");
+    rowEls.forEach(function (x, i) { x.row.classList.toggle("active", i === r); });
+    pos = { r: r, c: c };
+    var tile = rowEls[r].tiles[c]; tile.classList.add("focus"); if (moving) tile.classList.add("moving");
+
+    var strip = rowEls[r].strip, pad = parseFloat(getComputedStyle(strip).paddingLeft), viewW = window.innerWidth;
+    var right = tile.offsetLeft + tile.offsetWidth, shift = 0;
+    if (right + pad > viewW) shift = right + pad * 1.4 - viewW;
+    strip.style.transform = "translateX(" + (-shift) + "px)";
+
+    var inner = $("rowsInner"), off = r === 0 ? 0 : rowEls[r].row.offsetTop - rowEls[0].row.offsetTop;
+    var maxOff = Math.max(0, inner.scrollHeight - inner.parentNode.clientHeight + 40);
+    inner.style.transform = "translateY(" + (-Math.min(off, maxOff)) + "px)";
+
+    var it = rows[r].items[c];
+    hero(it.name, it.sub || (rows[r].id === "favs" ? "Favorite" : rows[r].id === "hidden" ? "Hidden" : ""), instant);
+    ambient(it.color || "#333");
+  }
+
+  var heroTimer;
+  function hero(title, sub, instant) {
+    clearTimeout(heroTimer);
+    var set = function () { $("heroTitle").textContent = title; $("heroSub").textContent = sub; $("hero").classList.remove("fade"); };
+    if (instant) return set();
+    $("hero").classList.add("fade"); heroTimer = setTimeout(set, 140);
+  }
+
+  function ambient(c) {
+    var on = washFlip ? $("washA") : $("washB"), off = washFlip ? $("washB") : $("washA"); washFlip = !washFlip;
+    on.style.background = "radial-gradient(60% 55% at 18% 12%," + c + " 0%, transparent 72%)," +
+                          "radial-gradient(50% 45% at 85% 25%," + shade(c, -40) + " 0%, transparent 72%)";
+    on.classList.add("on"); off.classList.remove("on");
+  }
+
+  function activate() {
+    var it = rows[pos.r].items[pos.c], tile = rowEls[pos.r].tiles[pos.c];
+    if (moving) { moving = false; tile.classList.remove("moving"); return; }
+    tile.classList.add("launch"); setTimeout(function () { tile.classList.remove("launch"); }, 600);
+    if (it.kind === "app") TV.launch(it.pkg);
+    else if (it.kind === "settings") TV.openSettings();
+    else if (it.kind === "amazon") TV.openAmazonHome();
+    else if (it.kind === "takeover") TV.openAccessibilitySettings();
+  }
+
+  // ---- Options sheet ----
+  function openSheet() {
+    var row = rows[pos.r], it = row.items[pos.c];
+    if (it.kind !== "app") return;
+    var opts = [];
+    if (row.id === "favs") {
+      opts.push(["Move", function () { moving = true; setFocus(pos.r, pos.c, true); }]);
+      opts.push(["Remove from Favorites", function () { state.favs.splice(state.favs.indexOf(it.pkg), 1); save(); refresh(true); }]);
+    } else if (row.id === "hidden") {
+      opts.push(["Unhide", function () { state.hidden.splice(state.hidden.indexOf(it.pkg), 1); save(); refresh(true); }]);
+    } else {
+      opts.push(["Add to Favorites", function () { state.favs.push(it.pkg); save(); refresh(true); setFocus(0, state.favs.length - 1, true); }]);
+    }
+    if (row.id !== "hidden") opts.push(["Hide", function () {
+      var i = state.favs.indexOf(it.pkg); if (i >= 0) state.favs.splice(i, 1);
+      state.hidden.push(it.pkg); save(); refresh(true); }]);
+    opts.push(["Cancel", function () {}]);
+    sheet = { opts: opts, i: 0 };
+    $("sheetTitle").textContent = it.name;
+    var box = $("sheetOpts"); box.innerHTML = "";
+    opts.forEach(function (o) { box.appendChild(el("div", "opt", o[0])); });
+    drawSheet(); $("sheet").classList.add("on");
+  }
+  function drawSheet() { var o = $("sheetOpts").children; for (var i = 0; i < o.length; i++) o[i].classList.toggle("focus", i === sheet.i); }
+  function closeSheet() { sheet = null; $("sheet").classList.remove("on"); }
+
+  function moveFav(d) {
+    var i = pos.c, j = i + d, f = state.favs;
+    if (j < 0 || j >= f.length) return;
+    var x = f[i]; f[i] = f[j]; f[j] = x; save(); refresh(true); setFocus(pos.r, j, true);
+  }
+
+  // ---- Remote ----
+  function key(name) {
+    poke();
+    if (saverOn) return;
+    if (sheet) {
+      if (name === "up") sheet.i = Math.max(0, sheet.i - 1);
+      else if (name === "down") sheet.i = Math.min(sheet.opts.length - 1, sheet.i + 1);
+      else if (name === "ok") { var fn = sheet.opts[sheet.i][1]; closeSheet(); fn(); return; }
+      else if (name === "back" || name === "menu") return closeSheet();
+      return drawSheet();
+    }
+    if (moving) {
+      if (name === "left") return moveFav(-1);
+      if (name === "right") return moveFav(1);
+      if (name === "ok" || name === "back" || name === "menu") { moving = false; return setFocus(pos.r, pos.c, true); }
+      return;
+    }
+    if (name === "left") setFocus(pos.r, pos.c - 1);
+    else if (name === "right") setFocus(pos.r, pos.c + 1);
+    else if (name === "up") setFocus(pos.r - 1, pos.c);
+    else if (name === "down") setFocus(pos.r + 1, pos.c);
+    else if (name === "ok") activate();
+    else if (name === "menu") openSheet();
+    else if (name === "back") setFocus(0, 0);
+  }
+  var KEYS = { 37: "left", 38: "up", 39: "right", 40: "down", 13: "ok", 23: "ok", 32: "ok", 27: "back", 8: "back", 93: "menu", 77: "menu" };
+  document.addEventListener("keydown", function (e) { var k = KEYS[e.keyCode]; if (k) { e.preventDefault(); key(k); } });
+
+  // Called from the app (Back / Menu buttons, coming back to the screen, apps installed)
+  window.tvKey = key;
+  window.tvResume = function () { poke(); refresh(true); };
+  window.tvRefresh = function () { refresh(true); };
+  window.tvHome = function () { closeSheet(); moving = false; poke(); setFocus(0, 0); };
+
+  function poke() {
+    if (saverOn) { saverOn = false; $("saver").classList.remove("on"); }
+    clearTimeout(idleTimer); idleTimer = setTimeout(function () { saverOn = true; $("saver").classList.add("on"); }, IDLE_MS);
+  }
+  function tick() {
+    var d = new Date(), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    $("time").textContent = t; $("saverTime").textContent = t;
+    $("date").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  }
+  window.addEventListener("resize", function () { setFocus(pos.r, pos.c, true); });
+
+  tick(); setInterval(tick, 15000); poke(); refresh(false);
+  setTimeout(function () { $("hint").style.opacity = "0"; $("hint").style.transition = "opacity 2s"; }, 15000);
+})();
+</script>
+</body>
+</html>

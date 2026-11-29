@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Home</string>
+    <string name="watcher_label">TV Home – Home button takeover</string>
+    <string name="watcher_description">Opens your TV Home screen whenever the Amazon home screen appears.</string>
+</resources>

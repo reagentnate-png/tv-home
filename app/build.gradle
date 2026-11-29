@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.tvhome.launcher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.tvhome.launcher'
+        minSdk 22          // Fire OS 5 and newer
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
+        versionName "1.0.${System.getenv('BUILD_NUMBER') ?: '0'}"
+    }
+
+    // A fixed key so every new build installs over the old one on your TV.
+    // The key lives in encrypted GitHub secrets, never in this repository.
+    def ksPath = System.getenv('TVHOME_KEYSTORE')
+    def ksPass = System.getenv('TVHOME_KEYSTORE_PASSWORD')
+    signingConfigs {
+        tvhome {
+            if (ksPath && ksPass) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias 'tvhome'
+                keyPassword ksPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.tvhome
+        }
+        debug {
+            signingConfig signingConfigs.tvhome
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
