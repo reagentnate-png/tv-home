@@ -11,11 +11,13 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,6 +42,7 @@ class PhotoRepo {
 
     /** Network call; run off the main thread. Returns the same shape as cached(). */
     String fetch(String token) throws Exception {
+        if (token.startsWith("ck:")) return fetchShared(token);
         String host = "p23-sharedstreams.icloud.com";
         JSONObject stream = null;
         for (int attempt = 0; attempt < 3 && stream == null; attempt++) {
@@ -114,16 +117,147 @@ class PhotoRepo {
         return json;
     }
 
+
+    // ---------- Current links: https://photos.icloud.com/shared/album/<id>, read through Apple's CloudKit ----------
+    // Request flow follows the one documented in thewillwilson/kiosk-satellite-google-photos (Apache-2.0).
+    private static final String CLOUDKIT = "https://ckdatabasews.icloud.com/database/1/com.apple.photos.cloud/production/";
+
+    private String fetchShared(String token) throws Exception {
+        String id = token.substring(3);
+        String key = URLEncoder.encode(id, "UTF-8");
+        Resp r = post(CLOUDKIT + "public/records/resolve?remapEnums=true&getCurrentSyncToken=true&sharing_url_key=" + key,
+                new JSONObject().put("shortGUIDs", new JSONArray().put(new JSONObject().put("value", id).put("shouldFetchRootRecord", true))).toString(),
+                "text/plain");
+        if (r.code == 404 || r.code == 410) throw new Exception("Album not found. Check that sharing is set to “Anyone with the Link.”");
+        if (r.code != 200) throw new Exception("iCloud answered " + r.code + ".");
+        JSONArray results = new JSONObject(r.body).optJSONArray("results");
+        JSONObject album = results == null ? null : results.optJSONObject(0);
+        if (album == null || album.has("serverErrorCode"))
+            throw new Exception("Album not found. Check that sharing is set to “Anyone with the Link.”");
+        if (album.optBoolean("requireAppleLogin", false))
+            throw new Exception("This album only opens for invited people. Set sharing to “Anyone with the Link.”");
+        JSONObject access = album.optJSONObject("anonymousPublicAccess");
+        JSONObject zoneIn = album.optJSONObject("zoneID");
+        String partition = access == null ? "" : access.optString("databasePartition", "");
+        String accessToken = access == null ? "" : access.optString("token", "");
+        if (accessToken.isEmpty() || zoneIn == null || zoneIn.optString("zoneName", "").isEmpty())
+            throw new Exception("Album not found. Check that sharing is set to “Anyone with the Link.”");
+        // Only ever send the access token to Apple's own database servers.
+        if (!partition.matches("https://p[0-9]{1,4}-ckdatabasews\\.icloud\\.com(:443)?/?")) throw new Exception("Unexpected answer from iCloud.");
+        JSONObject zone = new JSONObject().put("zoneName", zoneIn.getString("zoneName"));
+        if (!zoneIn.optString("ownerRecordName", "").isEmpty()) zone.put("ownerRecordName", zoneIn.getString("ownerRecordName"));
+        if (!zoneIn.optString("zoneType", "").isEmpty()) zone.put("zoneType", zoneIn.getString("zoneType"));
+        String query = partition.replaceAll("(:443)?/?$", "") + "/database/1/com.apple.photos.cloud/production/shared/records/query"
+                + "?remapEnums=true&getCurrentSyncToken=true&sharing_url_key=" + key
+                + "&publicAccessAuthToken=" + URLEncoder.encode(accessToken, "UTF-8");
+
+        // Each photo is a CPLAsset (with any edits) paired with a CPLMaster (the original's versions).
+        Map<String, JSONObject> masters = new HashMap<>();
+        Map<String, JSONObject> assets = new LinkedHashMap<>();
+        String marker = null;
+        for (int page = 0; page < 100; page++) {
+            JSONObject q = new JSONObject()
+                    .put("recordType", "CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted")
+                    .put("filterBy", new JSONArray().put(new JSONObject().put("fieldName", "direction").put("comparator", "EQUALS")
+                            .put("fieldValue", new JSONObject().put("value", "ASCENDING").put("type", "STRING"))));
+            JSONObject body = new JSONObject().put("query", q).put("zoneID", zone).put("resultsLimit", 100);
+            if (marker != null) body.put("continuationMarker", marker);
+            Resp pr = post(query, body.toString(), "text/plain");
+            if (pr.code != 200) throw new Exception("iCloud answered " + pr.code + " while listing photos.");
+            JSONObject reply = new JSONObject(pr.body);
+            JSONArray records = reply.optJSONArray("records");
+            if (records == null) throw new Exception("Unexpected answer from iCloud.");
+            for (int i = 0; i < records.length(); i++) {
+                JSONObject rec = records.optJSONObject(i);
+                if (rec == null) continue;
+                String name = rec.optString("recordName", "");
+                JSONObject fields = rec.optJSONObject("fields");
+                if (name.isEmpty() || fields == null) continue;
+                if ("CPLMaster".equals(rec.optString("recordType"))) masters.put(name, fields);
+                else if ("CPLAsset".equals(rec.optString("recordType"))) assets.put(name, fields);
+            }
+            String next = reply.optString("continuationMarker", "");
+            if (next.isEmpty() || next.equals(marker)) break;
+            marker = next;
+        }
+
+        JSONArray out = new JSONArray();
+        for (Map.Entry<String, JSONObject> a : assets.entrySet()) {
+            JSONObject af = a.getValue();
+            JSONObject ref = val(af, "masterRef") instanceof JSONObject ? (JSONObject) val(af, "masterRef") : null;
+            JSONObject master = ref == null ? null : masters.get(ref.optString("recordName", ""));
+            if (master == null || isVideo(master) || isVideo(af)) continue;
+            JSONObject v = pickVersion(af);          // edited photos carry their edited versions on the asset
+            if (v == null) v = pickVersion(master);
+            if (v == null) continue;
+            Object taken = val(af, "assetDate");
+            v.put("date", taken instanceof Number ? ((Number) taken).longValue() : 0L);
+            v.put("cap", "");
+            out.put(v);
+        }
+
+        JSONObject result = new JSONObject();
+        result.put("token", token);
+        result.put("name", "");
+        result.put("time", System.currentTimeMillis());
+        result.put("photos", out);
+        String json = result.toString();
+        if (out.length() > 0) prefs.edit().putString("token", token).putString("json", json).apply();
+        return json;
+    }
+
+    /** The smallest JPEG version that still fills a 1080p TV, or the largest there is. */
+    private static JSONObject pickVersion(JSONObject fields) {
+        JSONObject best = null; int bestEdge = 0; JSONObject largest = null; int largestEdge = -1;
+        for (Iterator<String> it = fields.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (!k.startsWith("res") || !k.endsWith("Res") || k.toLowerCase(Locale.US).contains("vid")) continue;
+            String prefix = k.substring(0, k.length() - 3);
+            if (!"public.jpeg".equals(String.valueOf(val(fields, prefix + "FileType")))) continue;
+            Object res = val(fields, k);
+            if (!(res instanceof JSONObject)) continue;
+            String url = ((JSONObject) res).optString("downloadURL", "").replace("${f}", "photo.jpg");
+            if (!url.startsWith("https://") || !hostOf(url).endsWith("icloud-content.com")) continue;
+            int w = num(val(fields, prefix + "Width")), h = num(val(fields, prefix + "Height")), edge = Math.max(w, h);
+            JSONObject v;
+            try { v = new JSONObject().put("u", url).put("w", w).put("h", h); } catch (Exception e) { continue; }
+            if (edge > largestEdge) { largest = v; largestEdge = edge; }
+            if (edge >= 1920 && (best == null || edge < bestEdge)) { best = v; bestEdge = edge; }
+        }
+        return best != null ? best : largest;
+    }
+
+    private static boolean isVideo(JSONObject fields) {
+        String t = String.valueOf(val(fields, "itemType")).toLowerCase(Locale.US);
+        return t.contains("movie") || t.contains("video") || t.contains("mpeg");
+    }
+
+    private static Object val(JSONObject fields, String key) {
+        JSONObject f = fields.optJSONObject(key);
+        return f == null ? null : f.opt("value");
+    }
+
+    private static int num(Object o) {
+        if (o instanceof Number) return ((Number) o).intValue();
+        try { return Integer.parseInt(String.valueOf(o)); } catch (Exception e) { return 0; }
+    }
+
+    private static String hostOf(String url) {
+        try { return new URL(url).getHost(); } catch (Exception e) { return ""; }
+    }
+
     private static class Resp { int code; String body; }
 
-    private static Resp post(String url, String json) throws Exception {
+    private static Resp post(String url, String json) throws Exception { return post(url, json, "application/json"); }
+
+    private static Resp post(String url, String json, String contentType) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(15000);
         c.setReadTimeout(20000);
         c.setRequestMethod("POST");
         c.setDoOutput(true);
-        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Content-Type", contentType);
         c.setRequestProperty("Origin", "https://www.icloud.com");
         try (OutputStream os = c.getOutputStream()) { os.write(json.getBytes("UTF-8")); }
         Resp r = new Resp();

@@ -268,8 +268,8 @@
       <h2>Your photos on the TV</h2>
       <ol>
         <li>On your iPhone, open <b>Photos → Albums → Shared Albums</b> and pick (or create) the album for the TV.</li>
-        <li>Tap the <b>people icon</b> at the top, turn on <b>Public Website</b>, then tap <b>Share Link</b>.</li>
-        <li>Type the link below. You only need the code after the <b>#</b>, for example <b>B0aBcDeFgHiJkL</b>.</li>
+        <li>Tap the <b>people icon</b>. Set <b>Sharing Options</b> to <b>Anyone with the Link</b> (older iPhones: turn on <b>Public Website</b>), then tap <b>Share Link</b>.</li>
+        <li>Paste the link below. It looks like <b>photos.icloud.com/shared/album/…</b></li>
       </ol>
       <input class="field" id="albumField" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Album link or code">
       <div class="btns"><div class="btn" id="btnSave">Save</div><div class="btn" id="btnClear">Remove album</div><div class="btn" id="btnDone">Done</div></div>
@@ -490,16 +490,22 @@
   }
 
   // ---------------- Photos ----------------
+  // Two kinds of link: current photos.icloud.com/shared/album/<id> (read through CloudKit, marked "ck:")
+  // and older www.icloud.com/sharedalbum/#B0... links.
   function albumToken(s) {
     s = String(s || "").trim();
-    var m = s.match(/#([A-Za-z0-9]{6,})/); if (m) return m[1];
-    return /^[A-Za-z0-9]{6,}$/.test(s) ? s : null;
+    var m = s.match(/\/shared\/album\/([A-Za-z0-9_-]{8,200})/); if (m) return "ck:" + m[1];
+    m = s.match(/sharedalbum\/?#([A-Za-z0-9_-]{6,200})/); if (m) return m[1];
+    if (/^[AB][A-Za-z0-9]{12,16}$/.test(s)) return s;               // older code like B0aBcDeFgHiJkL
+    if (/^[A-Za-z0-9_-]{8,200}$/.test(s)) return "ck:" + s;          // current album ID
+    return null;
   }
+  function freshFor() { return String(st.album || "").indexOf("ck:") === 0 ? 25 * 60 * 1000 : 90 * 60 * 1000; } // current links expire in ~30 min
   function loadCachedPhotos() {
     if (!st.album) return;
     var c = null; try { c = JSON.parse(TV.getCachedPhotos(st.album) || "null"); } catch (e) {}
     if (c) applyPhotos(c);
-    if (!c || Date.now() - c.time > 90 * 60 * 1000) refreshPhotos();
+    if (!c || Date.now() - c.time > freshFor()) refreshPhotos();
   }
   function refreshPhotos() {
     if (!st.album || pinfo.loading) return;
@@ -545,7 +551,7 @@
     if (i < otdCount) return { k: "On this day", v: p.cap || agoTxt, sub: d.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" }) };
     return { k: agoTxt, v: p.cap || d.toLocaleDateString([], { month: "long", year: "numeric" }) };
   }
-  function photoFailed() { if (Date.now() - pinfo.last > 5 * 60 * 1000) refreshPhotos(); } // links expire; get fresh ones
+  function photoFailed() { if (Date.now() - pinfo.last > 60 * 1000) refreshPhotos(); } // links expire; get fresh ones
 
   function makeShow(box, onshow) {
     box.innerHTML = "";
@@ -702,7 +708,7 @@
   function stopEditing() { editing = false; $("albumField").blur(); }
   function saveAlbum() {
     var raw = $("albumField").value, tok = albumToken(raw);
-    if (!tok) return status("That doesn't look like a shared album link. It should end with # and a code.", "err");
+    if (!tok) return status("That doesn't look like a shared album link. Paste the whole link from Share Link.", "err");
     st.album = tok; st.albumUrl = raw.trim(); st.albumRemoved = false; save();
     photos = []; order = []; pinfo.loading = false;
     status("Connecting to your album…", ""); refreshPhotos();
@@ -883,7 +889,7 @@
   window.tvResume = function () {
     poke(); if (mode === "ambient") wake();
     loadApps(); buildDock(); render();
-    if (st.album && Date.now() - pinfo.last > 90 * 60 * 1000) refreshPhotos();
+    if (st.album && Date.now() - pinfo.last > freshFor()) refreshPhotos();
   };
   window.tvRefresh = function () { loadApps(); buildDock(); if (mode === "drawer") { buildGrid(); drawGrid(); } render(); };
   window.tvHome = function () {
@@ -931,7 +937,7 @@
   ambShow = makeShow($("ambShow"), function (i) { setMemo("amb", i, memShow && i % 2 === 0); });
   tick(); setInterval(tick, 15000);
   setInterval(function () { if (mode === "home" && order.length) { flashIdx = (flashIdx + 1) % order.length; drawFlash(); } }, 30000);
-  setInterval(function () { if (st.album) refreshPhotos(); }, 3 * 60 * 60 * 1000);  // keep photo links fresh
+  setInterval(function () { if (st.album && Date.now() - pinfo.last > freshFor()) refreshPhotos(); }, 5 * 60 * 1000);  // keep photo links fresh
   if (!st.album && !st.albumRemoved && TV.defaultAlbum) {
     var built = String(TV.defaultAlbum() || ""), bt = albumToken(built);
     if (bt) { st.album = bt; st.albumUrl = built; save(); }
