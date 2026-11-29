@@ -12,6 +12,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -23,11 +24,14 @@ import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
+import org.json.JSONObject;
+
 public class MainActivity extends Activity {
 
     static final String HOST = "tvhome.local";
     private WebView web;
     private AppRepo repo;
+    private PhotoRepo photos;
     private boolean pageReady = false;
 
     private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
@@ -38,6 +42,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         repo = new AppRepo(this);
+        photos = new PhotoRepo(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
         web = new WebView(this);
@@ -174,6 +179,32 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void openAccessibilitySettings() {
             runOnUiThread(() -> start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        }
+
+        @JavascriptInterface public String defaultAlbum() { return BuildConfig.DEFAULT_ALBUM; }
+
+        @JavascriptInterface public String getCachedPhotos(String token) { return photos.cached(token); }
+
+        /** Fetches the album in the background, then calls tvPhotos(json) or tvPhotosError(message) in the page. */
+        @JavascriptInterface public void loadPhotos(final String token) {
+            new Thread(() -> {
+                try {
+                    String json = photos.fetch(token);
+                    callJs("window.tvPhotos && tvPhotos(" + JSONObject.quote(json) + ")");
+                } catch (Exception e) {
+                    String msg = e.getMessage() == null ? "Couldn't reach iCloud." : e.getMessage();
+                    if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException) msg = "Couldn't reach iCloud. Is the TV online?";
+                    callJs("window.tvPhotosError && tvPhotosError(" + JSONObject.quote(msg) + ")");
+                }
+            }).start();
+        }
+
+        @JavascriptInterface public void showKeyboard() {
+            runOnUiThread(() -> {
+                web.requestFocus();
+                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
+            });
         }
 
         @JavascriptInterface public String version() {

@@ -12,6 +12,9 @@ android {
         targetSdk 34
         versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
         versionName "1.0.${System.getenv('BUILD_NUMBER') ?: '0'}"
+        // Your iCloud shared album link, supplied by the TVHOME_ALBUM_LINK GitHub secret (never stored in this repo)
+        def album = (System.getenv('TVHOME_ALBUM') ?: '').replaceAll('[^A-Za-z0-9:/#._-]', '')
+        buildConfigField 'String', 'DEFAULT_ALBUM', "\"${album}\""
     }
 
     // A fixed key so every new build installs over the old one on your TV.
@@ -37,6 +40,10 @@ android {
         debug {
             signingConfig signingConfigs.tvhome
         }
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     compileOptions {
