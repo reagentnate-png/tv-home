@@ -131,3 +131,44 @@ for t in ("CPLMaster", "CPLAsset"):
             ft = ((f.get(k[:-3] + "FileType") or {}).get("value"))
             host = urllib.parse.urlparse(v.get("downloadURL", "")).hostname if v.get("downloadURL") else None
             print(f"    {k}: fileType={ft} downloadURL host={host}")
+
+# Same steps the TV app takes: pair each photo with its files, pick a JPEG, download one.
+print("\n== what the TV app would do")
+masters = {r["recordName"]: r.get("fields") or {} for r in recs if r.get("recordType") == "CPLMaster"}
+assets = [r for r in recs if r.get("recordType") == "CPLAsset"]
+def val(f, k): return (f.get(k) or {}).get("value")
+picked, why = [], {}
+for a in assets:
+    af = a.get("fields") or {}
+    ref = val(af, "masterRef")
+    m = masters.get(ref.get("recordName")) if isinstance(ref, dict) else None
+    if m is None:
+        kk = "no matching file record (masterRef=" + type(ref).__name__ + ")"; why[kk] = why.get(kk, 0) + 1; continue
+    it = str(val(m, "itemType")).lower()
+    if any(s in it for s in ("movie", "video", "mpeg")):
+        why["video, skipped"] = why.get("video, skipped", 0) + 1; continue
+    best = None
+    for f in (af, m):
+        for k in f:
+            if not (k.startswith("res") and k.endswith("Res")) or "vid" in k.lower(): continue
+            p = k[:-3]
+            if val(f, p + "FileType") != "public.jpeg": continue
+            u = (val(f, k) or {}).get("downloadURL", "").replace("${f}", "photo.jpg")
+            w, h = val(f, p + "Width"), val(f, p + "Height")
+            best = best or (u, w, h, k)
+        if best: break
+    if best: picked.append(best)
+    else: why["no JPEG version"] = why.get("no JPEG version", 0) + 1
+print(f"  photos the app would show: {len(picked)} of {len(assets)}", "| skipped:", why or "none")
+print("  item types:", sorted({str(val(m, 'itemType')) for m in masters.values()}))
+print("  masterRef sample type:", type(val(assets[0].get('fields') or {}, 'masterRef')).__name__ if assets else None)
+if picked:
+    u, w, h, k = picked[0]
+    print(f"  first pick: {k} {w}x{h}")
+    try:
+        req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            b = resp.read()
+            print(f"  download: HTTP {resp.status}, {len(b)} bytes, {resp.headers.get('Content-Type')}, starts JPEG: {b[:2] == b'\\xff\\xd8'}")
+    except Exception as e:
+        print("  download failed:", type(e).__name__, str(e)[:120])
