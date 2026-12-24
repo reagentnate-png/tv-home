@@ -199,6 +199,14 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** While on, the TV won't start Amazon's screensaver or go to sleep. The idle screen turns it off after the time you pick. */
+        @JavascriptInterface public void keepAwake(final boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+
         @JavascriptInterface public void showKeyboard() {
             runOnUiThread(() -> {
                 web.requestFocus();

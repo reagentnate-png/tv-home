@@ -1,0 +1,17 @@
+name: Check iCloud album
+
+# Run by hand to see why an album won't load. Uses the TVHOME_TEST_ALBUM secret.
+# Prints only the structure of Apple's answers (status codes, field names, counts),
+# never the album link, access tokens or photo addresses.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask iCloud about the album
+        env:
+          ALBUM: ${{ secrets.TVHOME_TEST_ALBUM }}
+        run: python3 tools/icloud_check.py
