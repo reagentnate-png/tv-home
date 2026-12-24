@@ -116,7 +116,11 @@
     { id: "trivia", name: "Trivia Night", glyph: "?", desc: "Teams take turns answering. Bragging rights only.", who: "1–4 teams" },
     { id: "behind", name: "Back to the TV", glyph: "⟲", desc: "One person sits facing away. Everyone else gives clues.", who: "3+ players" },
     { id: "wyr", name: "Would You Rather", glyph: "⇄", desc: "Pick a side, point, then defend it.", who: "Everyone" },
-    { id: "memory", name: "Memory Match", glyph: "▦", desc: "Flip cards to find the pairs.", who: "1–2 players" }
+    { id: "memory", name: "Memory Match", glyph: "▦", desc: "Flip cards to find the pairs.", who: "1–2 players" },
+    { id: "tune", name: "Name That Tune", glyph: "♪", desc: "The TV plays a classic melody. First to name it wins the point.", who: "1–4 teams" },
+    { id: "bingo", name: "Bingo", glyph: "◎", desc: "The TV calls the numbers. Bring cards or draw your own.", who: "Everyone" },
+    { id: "potato", name: "Hot Potato", glyph: "✸", desc: "Pass something around until the buzzer. Then answer fast.", who: "3+ players" },
+    { id: "night", name: "Game night", glyph: "★", desc: "Teams, a running scoreboard and upbeat music all night.", who: "Turn it on" }
   ];
 
   // ---------------- Helpers ----------------
@@ -152,7 +156,20 @@
       ".g-title{font-family:var(--serif);font-size:calc(var(--u)*3.4);font-weight:400}",
       ".g-sub{font-size:calc(var(--u)*1.35);color:var(--soft);margin-top:calc(var(--u)*.6)}",
       ".g-foot{margin-top:auto;display:flex;gap:calc(var(--u)*2.6);font-size:calc(var(--u)*1.1);color:var(--soft)}",
-      ".g-hub{display:flex;gap:calc(var(--u)*2);margin-top:calc(var(--u)*5)}",
+      ".g-hub{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*1.6);margin-top:calc(var(--u)*2.6)}",
+      ".g-hub .g-card{min-height:calc(var(--u)*15.5);padding:calc(var(--u)*1.8)}",
+      ".g-hub .g-card .gl{font-size:calc(var(--u)*2.6)}.g-hub .g-card .nm{font-size:calc(var(--u)*1.6);margin-top:calc(var(--u)*1)}.g-hub .g-card .ds{font-size:calc(var(--u)*1.05)}",
+      ".g-card.lit{border-color:var(--a);box-shadow:0 0 calc(var(--u)*2) rgba(255,154,98,.35)}",
+      ".g-board{position:absolute;top:calc(var(--u)*1.4);right:calc(var(--u)*6);display:flex;gap:calc(var(--u)*.8);font-size:calc(var(--u)*1.05);z-index:3}",
+      ".g-board span{padding:calc(var(--u)*.35) calc(var(--u)*1);border-radius:999px;background:rgba(255,154,98,.18);color:var(--ink)}",
+      ".g-ball{font-family:var(--serif);font-size:calc(var(--u)*11);line-height:1;text-align:center;margin-top:calc(var(--u)*1)}",
+      ".g-ball b{color:var(--a);font-weight:400;margin-right:calc(var(--u)*1.4)}",
+      ".g-bgrid{display:grid;grid-template-columns:calc(var(--u)*3) repeat(15,1fr);gap:calc(var(--u)*.35);margin-top:calc(var(--u)*2.4);font-size:calc(var(--u)*1.1);text-align:center}",
+      ".g-bgrid div{padding:calc(var(--u)*.4) 0;border-radius:calc(var(--u)*.4);background:rgba(255,255,255,.05);color:var(--faint)}",
+      ".g-bgrid .h{background:none;color:var(--a);font-weight:700}.g-bgrid .on{background:rgba(255,154,98,.55);color:#fff;font-weight:700}",
+      ".g-sbrow{display:flex;align-items:center;gap:calc(var(--u)*2);padding:calc(var(--u)*1.1) calc(var(--u)*2);border-radius:calc(var(--u)*1.1);background:rgba(255,255,255,.06);margin-top:calc(var(--u)*1);font-size:calc(var(--u)*1.8);border:2px solid transparent}",
+      ".g-sbrow.focus{border-color:#fff;background:rgba(255,255,255,.14)}.g-sbrow .pts{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}",
+      ".g-buzz{animation:buzz .12s linear 8}@keyframes buzz{50%{transform:translateX(calc(var(--u)*.6))}}",
       ".g-card{flex:1;border-radius:calc(var(--u)*1.8);padding:calc(var(--u)*2.4);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);min-height:calc(var(--u)*24);display:flex;flex-direction:column;transition:transform .22s cubic-bezier(.2,.8,.2,1),background .22s,border-color .22s}",
       ".g-card.focus{transform:scale(1.05);background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.6)}",
       ".g-card .gl{font-size:calc(var(--u)*3.6);line-height:1;opacity:.9}",
@@ -200,7 +217,11 @@
     root.innerHTML = '<div class="sky" style="position:absolute"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div><div class="shade"></div><div class="wrap"></div>';
     document.body.appendChild(root);
   }
-  function page() { var w = root.querySelector(".wrap"); w.innerHTML = ""; return w; }
+  function page() {
+    var w = root.querySelector(".wrap"); w.innerHTML = "";
+    scoreboard();
+    return w;
+  }
   function foot(w, items) { var f = el("div", "g-foot"); items.forEach(function (x) { var s = el("span"); s.innerHTML = '<span class="key">' + x[0] + "</span>" + x[1]; f.appendChild(s); }); w.appendChild(f); }
 
   // ---------------- Hub ----------------
@@ -209,7 +230,7 @@
     view = { kind: "hub", i: i || 0 };
     var w = page();
     w.appendChild(el("div", "g-title", "Game night"));
-    w.appendChild(el("div", "g-sub", "Phones stay in pockets. Pass the remote."));
+    w.appendChild(el("div", "g-sub", GN.on ? "Game night is on. Points add up across Trivia, Name That Tune and Back to the TV." : "Phones stay in pockets. Pass the remote."));
     var row = el("div", "g-hub");
     GAMES.forEach(function (g) {
       var c = el("div", "g-card");
@@ -217,10 +238,15 @@
       row.appendChild(c);
     });
     w.appendChild(row);
-    foot(w, [["◀ ▶", "choose"], ["OK", "play"], ["Back", "home"]]);
+    foot(w, [["▲▼◀▶", "choose"], ["OK", "play"], ["Back", "home"]]);
     drawHub();
   }
-  function drawHub() { var c = root.querySelectorAll(".g-card"); for (var i = 0; i < c.length; i++) c[i].classList.toggle("focus", i === view.i); }
+  function drawHub() {
+    var c = root.querySelectorAll(".g-card");
+    for (var i = 0; i < c.length; i++) { c[i].classList.toggle("focus", i === view.i); c[i].classList.toggle("lit", GAMES[i].id === "night" && GN.on); }
+    var nc = c[GAMES.length - 1];
+    if (nc && GN.on) { nc.querySelector(".wh").textContent = "On · see the scoreboard"; }
+  }
 
   // A row of choices (team count, category…) before a game starts.
   function chooser(title, sub, options, start, then) {
@@ -237,6 +263,65 @@
   }
   function drawChooser() { var p = root.querySelectorAll(".g-pill"); for (var i = 0; i < p.length; i++) p[i].classList.toggle("focus", i === view.i); }
 
+  // ---------------- Game night: team names, a running scoreboard, background music ----------------
+  var TEAM_NAMES = ["Team Mitten", "Team Coney", "Team Cherry", "Team Lighthouse"];
+  var GN = store("night") || { on: false, n: 2, names: TEAM_NAMES.slice(0, 2), scores: [0, 0], turn: 0 };
+  function saveGN() { store("night", GN); }
+  function teamName(i, count) { return GN.on ? GN.names[i] : count > 1 ? "Team " + (i + 1) : "Score"; }
+  function addPoints(team, pts) { if (!GN.on || !pts) return; GN.scores[team] = (GN.scores[team] || 0) + pts; saveGN(); scoreboard(); }
+  var ourMusic = false;
+  function nightMusic(on) {
+    if (!window.Music) return;
+    if (on && GN.on) { Music.play("indiepop", 0.22); ourMusic = true; }
+    else if (!on && ourMusic) { Music.stop(); ourMusic = false; }
+  }
+  /** The game night scores in the corner of every games screen. */
+  function scoreboard() {
+    var old = root && root.querySelector(".g-board"); if (old) old.remove();
+    if (!GN.on || !root) return;
+    var b = el("div", "g-board");
+    GN.names.forEach(function (nm, i) { b.appendChild(el("span", null, nm.replace("Team ", "") + " " + GN.scores[i])); });
+    root.appendChild(b);
+  }
+  function nightOpen() {
+    clearTimers();
+    if (!GN.on) {
+      return chooser("Game night", "Pick how many teams. Scores carry across Trivia, Name That Tune and Back to the TV until you end the night. Upbeat music plays in the background.",
+        ["2 teams", "3 teams", "4 teams"], 0, function (i) {
+          GN = { on: true, n: i + 2, names: TEAM_NAMES.slice(0, i + 2), scores: new Array(i + 2).fill(0), turn: 0 }; saveGN(); nightMusic(true); nightBoard();
+        });
+    }
+    nightBoard();
+  }
+  function nightBoard(sel) {
+    view = { kind: "nightboard", sel: sel || 0 };
+    var w = page();
+    w.appendChild(el("div", "g-title", "Game night scoreboard"));
+    w.appendChild(el("div", "g-sub", "Points add up as you play. Fix a score here if the room votes on it."));
+    GN.names.forEach(function (nm, i) { var r = el("div", "g-sbrow"); r.appendChild(el("span", null, nm)); r.appendChild(el("span", "pts", String(GN.scores[i]))); w.appendChild(r); });
+    var end = el("div", "g-sbrow"); end.appendChild(el("span", null, "End game night and crown the winner")); w.appendChild(end);
+    foot(w, [["▲▼", "choose"], ["◀ ▶", "minus / plus a point"], ["OK", "end night"], ["Back", "games"]]);
+    nightMark();
+  }
+  function nightMark() { var r = root.querySelectorAll(".g-sbrow"); for (var i = 0; i < r.length; i++) r[i].classList.toggle("focus", i === view.sel); }
+  function nightKey(k) {
+    var v = view, n = GN.names.length;
+    if (k === "up") v.sel = Math.max(0, v.sel - 1);
+    else if (k === "down") v.sel = Math.min(n, v.sel + 1);
+    else if ((k === "left" || k === "right") && v.sel < n) { GN.scores[v.sel] = Math.max(0, GN.scores[v.sel] + (k === "left" ? -1 : 1)); saveGN(); return nightBoard(v.sel); }
+    else if (k === "ok" && v.sel === n) {
+      var best = Math.max.apply(null, GN.scores), winners = GN.names.filter(function (_, i) { return GN.scores[i] === best; }), w = page();
+      w.appendChild(el("div", "g-title", winners.length > 1 ? "A tie between " + winners.join(" and ") + "!" : winners[0] + " takes game night!"));
+      w.appendChild(el("div", "g-sub", GN.names.map(function (nm, i) { return nm + ": " + GN.scores[i]; }).join("   ·   ")));
+      foot(w, [["Back", "games"]]);
+      GN.on = false; saveGN(); nightMusic(false);
+      if (window.Seasons && Seasons.celebrate) Seasons.celebrate();
+      view = { kind: "end", again: function () { hub(lastHub); } };
+      return;
+    }
+    nightMark();
+  }
+
   // ---------------- Trivia ----------------
   function triviaStart(teams) {
     var qs = draw("trivia", TRIVIA.length, 10).map(function (n) {
@@ -251,9 +336,9 @@
     var head = el("div", "g-head");
     head.appendChild(el("div", "g-chip", "Question " + (v.n + 1) + " of " + v.qs.length + " · " + q.cat));
     var sc = el("div", "g-score");
-    for (var t = 0; t < v.teams; t++) sc.appendChild(el("div", "g-team" + (v.teams > 1 && t === v.n % v.teams ? " on" : ""), (v.teams > 1 ? "Team " + (t + 1) + ": " : "Score: ") + v.scores[t]));
+    for (var t = 0; t < v.teams; t++) sc.appendChild(el("div", "g-team" + (v.teams > 1 && t === v.n % v.teams ? " on" : ""), teamName(t, v.teams) + ": " + v.scores[t]));
     head.appendChild(sc); w.appendChild(head);
-    if (v.teams > 1) w.appendChild(el("div", "g-sub", "Team " + (v.n % v.teams + 1) + ", this one's yours."));
+    if (v.teams > 1) w.appendChild(el("div", "g-sub", teamName(v.n % v.teams, v.teams) + ", this one's yours."));
     w.appendChild(el("div", "g-big", q.text));
     var grid = el("div", "g-opts");
     q.opts.forEach(function (o, i) { var d = el("div", "g-opt"); d.innerHTML = "<b>" + "ABCD"[i] + "</b>"; d.appendChild(document.createTextNode(o)); grid.appendChild(d); });
@@ -280,7 +365,7 @@
       else if (k === "ok") {
         v.answered = true;
         var q = v.qs[v.n], ok = v.sel === q.right;
-        if (ok) v.scores[v.n % v.teams]++;
+        if (ok) { v.scores[v.n % v.teams]++; addPoints(v.n % v.teams, 1); }
         root.querySelector(".g-expl").textContent = (ok ? "Correct! " : "Not quite. The answer is \u201c" + q.opts[q.right] + ".\u201d ") + q.expl;
         var f = root.querySelector(".g-foot"); f.innerHTML = '<span><span class="key">OK</span>' + (v.n + 1 < v.qs.length ? "next question" : "see the scores") + "</span>";
       }
@@ -292,8 +377,8 @@
     var v = view, w = page(), best = Math.max.apply(null, v.scores), winners = [];
     v.scores.forEach(function (s, i) { if (s === best) winners.push(i + 1); });
     view = { kind: "end", again: function () { triviaStart(v.teams); } };
-    w.appendChild(el("div", "g-title", v.teams === 1 ? best + " out of " + v.qs.length + "!" : winners.length > 1 ? "It's a tie!" : "Team " + winners[0] + " wins!"));
-    w.appendChild(el("div", "g-sub", v.teams === 1 ? (best >= 8 ? "Trivia royalty." : best >= 5 ? "Solid night." : "There's always the next round.") : v.scores.map(function (s, i) { return "Team " + (i + 1) + ": " + s; }).join("   ·   ")));
+    w.appendChild(el("div", "g-title", v.teams === 1 ? best + " out of " + v.qs.length + "!" : winners.length > 1 ? "It's a tie!" : teamName(winners[0] - 1, v.teams) + " wins!"));
+    w.appendChild(el("div", "g-sub", v.teams === 1 ? (best >= 8 ? "Trivia royalty." : best >= 5 ? "Solid night." : "There's always the next round.") : v.scores.map(function (s, i) { return teamName(i, v.teams) + ": " + s; }).join("   ·   ")));
     foot(w, [["OK", "play again"], ["Back", "games"]]);
   }
 
@@ -343,7 +428,8 @@
     clearTimers();
     v.ready = false; v.done = true;
     w.appendChild(el("div", "g-title", v.got.length + (v.got.length === 1 ? " word" : " words") + "!"));
-    w.appendChild(el("div", "g-sub", "Hand the remote over. Next guesser, turn around."));
+    if (GN.on) { addPoints(GN.turn, v.got.length); w.appendChild(el("div", "g-sub", GN.names[GN.turn] + " +" + v.got.length + ". Next up: " + GN.names[(GN.turn + 1) % GN.names.length] + ".")); GN.turn = (GN.turn + 1) % GN.names.length; saveGN(); }
+    else w.appendChild(el("div", "g-sub", "Hand the remote over. Next guesser, turn around."));
     var list = el("div", "g-list");
     v.got.forEach(function (x) { list.appendChild(el("div", "y", x)); });
     v.skipped.forEach(function (x) { list.appendChild(el("div", "n", x)); });
@@ -448,16 +534,211 @@
     foot(w, [["OK", "play again"], ["Back", "games"]]);
   }
 
+  // ---------------- A little bell synth for melodies and buzzers ----------------
+  var ac = null;
+  function audio() { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!ac) ac = new AC(); if (ac.resume) ac.resume(); return ac; }
+  function note(c, t, midi, len, vol) {
+    var f = 440 * Math.pow(2, (midi - 69) / 12);
+    [[1, "triangle", 1], [2, "sine", 0.25], [3.01, "sine", 0.08]].forEach(function (h) {
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = h[1]; o.frequency.value = f * h[0];
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * h[2], t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, len * 1.6));
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len * 1.6 + 0.1);
+    });
+  }
+  /** Plays [[midi, beats], ...]; returns the length in seconds. */
+  function playMelody(notes, beat, vol) {
+    var c = audio(); if (!c) return 0;
+    var t = c.currentTime + 0.08, start = t;
+    notes.forEach(function (n) { note(c, t, n[0], n[1] * beat, vol || 0.16); t += n[1] * beat; });
+    if (window.Music && Music.duck) { Music.duck(true); later(function () { Music.duck(false); }, (t - start) * 1000 + 600); }
+    return t - start;
+  }
+  function buzzer() {
+    var c = audio(); if (!c) return;
+    var o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+    o.type = "sawtooth"; o.frequency.setValueAtTime(140, t); o.frequency.linearRampToValueAtTime(110, t + 0.9);
+    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 1.05);
+  }
+  function ding() { var c = audio(); if (c) { note(c, c.currentTime + 0.01, 84, 0.3, 0.12); note(c, c.currentTime + 0.12, 88, 0.4, 0.12); } }
+
+  // ---------------- Name That Tune (all melodies are public domain) ----------------
+  var TUNES = [
+    ["Twinkle, Twinkle, Little Star", [[60,1],[60,1],[67,1],[67,1],[69,1],[69,1],[67,2],[65,1],[65,1],[64,1],[64,1],[62,1],[62,1],[60,2]]],
+    ["Happy Birthday to You", [[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2]]],
+    ["Mary Had a Little Lamb", [[64,1],[62,1],[60,1],[62,1],[64,1],[64,1],[64,2],[62,1],[62,1],[62,2],[64,1],[67,1],[67,2]]],
+    ["Row, Row, Row Your Boat", [[60,1],[60,1],[60,.75],[62,.25],[64,1],[64,.75],[62,.25],[64,.75],[65,.25],[67,2]]],
+    ["Ode to Joy", [[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[64,1.5],[62,.5],[62,2]]],
+    ["Jingle Bells", [[76,1],[76,1],[76,2],[76,1],[76,1],[76,2],[76,1],[79,1],[72,1.5],[74,.5],[76,4]]],
+    ["London Bridge Is Falling Down", [[67,1.5],[69,.5],[67,1],[65,1],[64,1],[65,1],[67,2],[62,1],[64,1],[65,2],[64,1],[65,1],[67,2]]],
+    ["Old MacDonald Had a Farm", [[60,1],[60,1],[60,1],[55,1],[57,1],[57,1],[55,2],[64,1],[64,1],[62,1],[62,1],[60,2]]],
+    ["When the Saints Go Marching In", [[60,1],[64,1],[65,1],[67,4],[60,1],[64,1],[65,1],[67,4],[60,1],[64,1],[65,1],[67,2],[64,2],[60,2],[64,2],[62,4]]],
+    ["Frère Jacques", [[60,1],[62,1],[64,1],[60,1],[60,1],[62,1],[64,1],[60,1],[64,1],[65,1],[67,2],[64,1],[65,1],[67,2]]],
+    ["Deck the Halls", [[67,1.5],[65,.5],[64,1],[62,1],[60,1],[62,1],[64,1],[60,1],[62,.5],[64,.5],[65,.5],[62,.5],[64,1.5],[62,.5],[60,1],[59,1],[60,2]]],
+    ["We Wish You a Merry Christmas", [[55,1],[60,1],[60,.5],[62,.5],[60,.5],[59,.5],[57,1],[57,1],[57,1],[62,1],[62,.5],[64,.5],[62,.5],[60,.5],[59,1],[55,1]]],
+    ["Auld Lang Syne", [[55,1],[60,1.5],[60,.5],[60,1],[64,1],[62,1.5],[60,.5],[62,1],[64,1],[60,1.5],[60,.5],[64,1],[67,1],[69,3]]],
+    ["Silent Night", [[67,1.5],[69,.5],[67,1],[64,3],[67,1.5],[69,.5],[67,1],[64,3],[74,2],[74,1],[71,3],[72,2],[72,1],[67,3]]],
+    ["Joy to the World", [[72,1],[71,.75],[69,.25],[67,1.5],[65,.5],[64,1],[62,1],[60,2]]],
+    ["Take Me Out to the Ball Game", [[72,2],[69,1],[67,1],[64,1],[67,2],[62,3],[72,2],[69,1],[67,1],[64,1],[67,5]]],
+    ["Camptown Races", [[67,1],[67,1],[64,1],[67,1],[69,1],[67,1],[64,2],[64,1],[62,2],[64,1],[62,2]]],
+    ["The Itsy Bitsy Spider", [[55,1],[60,1],[60,1],[60,1],[62,1],[64,1.5],[64,1],[64,1],[62,1],[60,1],[62,1],[64,1],[60,2]]]
+  ];
+  function tuneStart(teams) {
+    var qs = draw("tunes", TUNES.length, 8).map(function (n) {
+      var others = shuffle(TUNES.map(function (_, i) { return i; }).filter(function (i) { return i !== n; })).slice(0, 3);
+      var opts = shuffle([n].concat(others));
+      return { tune: n, opts: opts.map(function (i) { return TUNES[i][0]; }), right: opts.indexOf(n) };
+    });
+    view = { kind: "tune", teams: teams, scores: new Array(teams).fill(0), qs: qs, n: 0, sel: 0, answered: false };
+    tuneDraw();
+  }
+  function tuneDraw() {
+    var v = view, q = v.qs[v.n], w = page();
+    var head = el("div", "g-head");
+    head.appendChild(el("div", "g-chip", "Tune " + (v.n + 1) + " of " + v.qs.length));
+    var sc = el("div", "g-score");
+    for (var t = 0; t < v.teams; t++) sc.appendChild(el("div", "g-team" + (v.teams > 1 && t === v.n % v.teams ? " on" : ""), teamName(t, v.teams) + ": " + v.scores[t]));
+    head.appendChild(sc); w.appendChild(head);
+    w.appendChild(el("div", "g-big", v.teams > 1 ? teamName(v.n % v.teams, v.teams) + ", name that tune!" : "Name that tune!"));
+    var grid = el("div", "g-opts");
+    q.opts.forEach(function (o, i) { var d = el("div", "g-opt"); d.innerHTML = "<b>" + "ABCD"[i] + "</b>"; d.appendChild(document.createTextNode(o)); grid.appendChild(d); });
+    w.appendChild(grid);
+    w.appendChild(el("div", "g-expl", "Listen…"));
+    foot(w, [["▲▼◀▶", "choose"], ["OK", "lock it in"], ["☰", "hear it again"], ["Back", "games"]]);
+    triviaMarkFor(v, q);
+    var len = playMelody(TUNES[q.tune][1], 0.34);
+    later(function () { if (view === v && !v.answered) root.querySelector(".g-expl").textContent = "Which one was it?"; }, len * 1000);
+  }
+  function triviaMarkFor(v, q) {
+    var o = root.querySelectorAll(".g-opt");
+    for (var i = 0; i < o.length; i++) {
+      o[i].classList.toggle("focus", !v.answered && i === v.sel);
+      o[i].classList.toggle("right", v.answered && i === q.right);
+      o[i].classList.toggle("wrong", v.answered && i === v.sel && i !== q.right);
+    }
+  }
+  function tuneKey(k) {
+    var v = view, q = v.qs[v.n];
+    if (k === "menu") { playMelody(TUNES[q.tune][1], 0.34); return; }
+    if (!v.answered) {
+      if (k === "left" && v.sel % 2) v.sel--;
+      else if (k === "right" && v.sel % 2 === 0) v.sel++;
+      else if (k === "up" && v.sel > 1) v.sel -= 2;
+      else if (k === "down" && v.sel < 2) v.sel += 2;
+      else if (k === "ok") {
+        v.answered = true;
+        var ok = v.sel === q.right;
+        if (ok) { v.scores[v.n % v.teams]++; addPoints(v.n % v.teams, 1); ding(); }
+        root.querySelector(".g-expl").textContent = ok ? "You got it! Sing it together." : "It was \u201c" + q.opts[q.right] + ".\u201d Sing it together.";
+        var f = root.querySelector(".g-foot"); f.innerHTML = '<span><span class="key">OK</span>' + (v.n + 1 < v.qs.length ? "next tune" : "see the scores") + '</span><span><span class="key">☰</span>hear it again</span>';
+      }
+      return triviaMarkFor(v, q);
+    }
+    if (k === "ok") {
+      if (++v.n < v.qs.length) { v.sel = 0; v.answered = false; tuneDraw(); }
+      else {
+        var best = Math.max.apply(null, v.scores), winners = [], w = page(), teams = v.teams, scores = v.scores, total = v.qs.length;
+        scores.forEach(function (x, i) { if (x === best) winners.push(i); });
+        view = { kind: "end", again: function () { tuneStart(teams); } };
+        w.appendChild(el("div", "g-title", teams === 1 ? best + " out of " + total + "!" : winners.length > 1 ? "It's a tie!" : teamName(winners[0], teams) + " wins!"));
+        w.appendChild(el("div", "g-sub", teams === 1 ? "Good ears." : scores.map(function (x, i) { return teamName(i, teams) + ": " + x; }).join("   ·   ")));
+        foot(w, [["OK", "play again"], ["Back", "games"]]);
+      }
+    }
+  }
+
+  // ---------------- Bingo caller ----------------
+  function bingoStart() {
+    var pool = shuffle(Array.apply(null, { length: 75 }).map(function (_, i) { return i + 1; }));
+    view = { kind: "bingo", pool: pool, called: [] };
+    bingoDraw();
+  }
+  function letter(n) { return "BINGO"[Math.floor((n - 1) / 15)]; }
+  function bingoDraw() {
+    var v = view, w = page(), last = v.called[v.called.length - 1];
+    w.appendChild(el("div", "g-chip", v.called.length ? "Called " + v.called.length + " of 75" : "Bingo"));
+    var ball = el("div", "g-ball");
+    if (last) { ball.innerHTML = "<b>" + letter(last) + "</b>" + last; } else ball.textContent = "Ready?";
+    w.appendChild(ball);
+    if (!last) w.appendChild(el("div", "g-sub", "Everyone needs a card: a 5×5 grid with B 1–15, I 16–30, N 31–45 (free middle), G 46–60, O 61–75. Draw your own on paper; it's half the fun."));
+    var g = el("div", "g-bgrid");
+    "BINGO".split("").forEach(function (L, r) {
+      g.appendChild(el("div", "h", L));
+      for (var c = 1; c <= 15; c++) { var n = r * 15 + c; g.appendChild(el("div", v.called.indexOf(n) >= 0 ? "on" : "", String(n))); }
+    });
+    w.appendChild(g);
+    foot(w, [["OK", v.called.length ? "next number" : "call the first number"], ["◀", "undo"], ["Back", "games"]]);
+  }
+  function bingoKey(k) {
+    var v = view;
+    if (k === "ok" && v.pool.length) { v.called.push(v.pool.pop()); ding(); bingoDraw(); }
+    else if (k === "left" && v.called.length) { v.pool.push(v.called.pop()); bingoDraw(); }
+  }
+
+  // ---------------- Hot Potato ----------------
+  var POTATO = [
+    "Name 3 things you'd find in a kitchen junk drawer", "Name 3 Michigan cities", "Name 3 things that are cold", "Name 3 board games",
+    "Name 3 animals that live on a farm", "Name 3 pizza toppings", "Name 3 things you pack for a beach trip", "Name 3 Christmas songs",
+    "Name 3 things that have wheels", "Name 3 breakfast foods", "Name 3 things in a classroom", "Name 3 sports played with a ball",
+    "Name 3 things that are red", "Name 3 superheroes", "Name 3 desserts", "Name 3 things you do on a snow day",
+    "Name 3 musical instruments", "Name 3 things in a hardware store", "Name 3 jobs that wear a uniform", "Name 3 things that are sticky",
+    "Name 3 things you'd see at a lake", "Name 3 words that rhyme with 'cat'", "Name 3 fruits", "Name 3 things that make noise at night",
+    "Say something nice about the person on your left", "Name 3 famous Detroit things", "Name 3 things in a toolbox", "Name 3 things that fly"
+  ];
+  function potatoStart() { view = { kind: "potato", order: draw("potato", POTATO.length, POTATO.length), i: 0, phase: "ready" }; potatoDraw(); }
+  function potatoDraw() {
+    clearTimers();
+    var v = view, w = page();
+    if (v.phase === "ready") {
+      w.appendChild(el("div", "g-title", "Hot Potato"));
+      w.appendChild(el("div", "g-sub", "Grab something soft (a pillow, a stuffed animal, an actual potato). When the music starts, pass it around. When the buzzer goes, whoever's holding it has 10 seconds to answer."));
+      foot(w, [["OK", "start the music"], ["Back", "games"]]);
+    } else if (v.phase === "passing") {
+      w.appendChild(el("div", "g-title", "Pass it! Pass it!"));
+      w.appendChild(el("div", "g-word", "♪ ♫ ♪"));
+      foot(w, [["Back", "stop"]]);
+      var stopAt = Date.now() + (12 + Math.random() * 25) * 1000;
+      (function loop() {
+        if (view !== v || v.phase !== "passing") return;
+        if (Date.now() >= stopAt) { v.phase = "buzz"; buzzer(); return potatoDraw(); }
+        var t = TUNES[Math.floor(Math.random() * TUNES.length)][1].slice(0, 8);
+        var len = playMelody(t, 0.16, 0.12);
+        later(loop, Math.min(len * 1000, stopAt - Date.now() + 50));
+      })();
+    } else {
+      w.appendChild(el("div", "g-chip", "Whoever's holding it…"));
+      var big = el("div", "g-big g-buzz", POTATO[v.order[v.i % v.order.length]]); w.appendChild(big);
+      var cd = el("div", "g-cd", "10"); w.appendChild(cd);
+      foot(w, [["OK", "next round"], ["Back", "games"]]);
+      var n = 10;
+      (function tick() { later(function () { if (view !== v) return; n--; cd.textContent = n > 0 ? String(n) : "Time!"; if (n > 0) tick(); else buzzer(); }, 1000); })();
+    }
+  }
+  function potatoKey(k) {
+    var v = view;
+    if (k !== "ok") return;
+    if (v.phase === "ready") { v.phase = "passing"; potatoDraw(); }
+    else if (v.phase === "buzz") { v.i++; v.phase = "passing"; potatoDraw(); }
+  }
+
   // ---------------- Routing ----------------
   function openGame(id) {
+    if (id === "trivia" && GN.on) return triviaStart(GN.names.length);
     if (id === "trivia") chooser("Trivia Night", "How many teams? Ten questions per game. Teams take turns.", ["1 team", "2 teams", "3 teams", "4 teams"], (store("teams") || 2) - 1, function (i) { store("teams", i + 1); triviaStart(i + 1); });
     else if (id === "behind") { var cats = Object.keys(WORDS); chooser("Back to the TV", "Pick a category.", cats, 0, function (i) { behindStart(cats[i]); }); }
     else if (id === "wyr") wyrStart();
     else if (id === "memory") chooser("Memory Match", "Play together, or take turns and keep score?", ["Together", "2 players"], 0, function (i) { memoryStart(i + 1); });
+    else if (id === "tune") { if (GN.on) tuneStart(GN.names.length); else chooser("Name That Tune", "How many teams? Eight tunes per game, all old classics.", ["1 team", "2 teams", "3 teams", "4 teams"], (store("teams") || 2) - 1, function (i) { store("teams", i + 1); tuneStart(i + 1); }); }
+    else if (id === "bingo") bingoStart();
+    else if (id === "potato") potatoStart();
+    else if (id === "night") nightOpen();
   }
 
   function key(k) {
     if (!view) return false;
+    if (k === "menu" && view.kind === "tune") { tuneKey(k); return true; }
     if (k === "back" || k === "menu") {
       if (view.kind === "hub") { close(); return false; }
       hub(lastHub);
@@ -466,6 +747,8 @@
     if (view.kind === "hub") {
       if (k === "left") view.i = Math.max(0, view.i - 1);
       else if (k === "right") view.i = Math.min(GAMES.length - 1, view.i + 1);
+      else if (k === "up" && view.i >= 4) view.i -= 4;
+      else if (k === "down" && view.i + 4 < GAMES.length) view.i += 4;
       else if (k === "ok") { lastHub = view.i; openGame(GAMES[view.i].id); return true; }
       drawHub(); return true;
     }
@@ -480,18 +763,23 @@
     else if (view.kind === "behind") behindKey(k);
     else if (view.kind === "wyr") wyrKey(k);
     else if (view.kind === "memory") memoryKey(k);
+    else if (view.kind === "tune") tuneKey(k);
+    else if (view.kind === "bingo") bingoKey(k);
+    else if (view.kind === "potato") potatoKey(k);
+    else if (view.kind === "nightboard") nightKey(k);
     return true;
   }
   var lastHub = 0;
 
-  function open(exitCallback) { ensureRoot(); onExit = exitCallback; root.classList.add("on"); hub(lastHub); }
-  function close() { clearTimers(); view = null; if (root) root.classList.remove("on"); if (onExit) onExit(); }
+  function open(exitCallback) { ensureRoot(); onExit = exitCallback; root.classList.add("on"); hub(lastHub); nightMusic(true); }
+  function close() { clearTimers(); view = null; nightMusic(false); if (root) root.classList.remove("on"); if (onExit) onExit(); }
 
   window.Games = {
     open: open, key: key, close: close,
     isOpen: function () { return !!view; },
     /** True while a timed round is running, so the idle screen doesn't cover it. */
     busy: function () { return !!view && view.kind !== "hub"; },
-    _content: { TRIVIA: TRIVIA, WORDS: WORDS, WYR: WYR }
+    nightOn: function () { return GN.on; },
+    _content: { TRIVIA: TRIVIA, WORDS: WORDS, WYR: WYR }, _view: function () { return view; }
   };
 })();

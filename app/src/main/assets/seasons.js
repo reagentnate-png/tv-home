@@ -25,7 +25,7 @@
   var cv, cx, W = 0, H = 0, U = 1, parts = [], sparks = [], hearts = [], rockets = [];
   var opts = {}, forced = null, forcedUntil = 0, previewStart = 0;
   var sleigh = null, nextSleigh = 0, bats = [], nextBat = 0, nextRocket = 0, steam = [], nextSteam = 0;
-  var lastT = 0, celebrated = {}, ac = null, avgDt = 0.016, slow = false;
+  var partyUntil = 0, lastT = 0, celebrated = {}, ac = null, avgDt = 0.016, slow = false;
 
   // ---------------- Calendar ----------------
   function fourthThursdayOfNov(y) { var d = new Date(y, 10, 1).getDay(); return 1 + ((4 - d + 7) % 7) + 21; }
@@ -372,7 +372,11 @@
     if (!slow && avgDt > 0.04) slow = true; else if (slow && avgDt < 0.025) slow = false;
     cx.clearRect(0, 0, W, H);
     var on = !opts.fxOn || opts.fxOn();
+    var party = Date.now() < partyUntil;
+    if (party && Math.random() < dt * 0.8) launch();
+    if (party && !on) { stepRockets(dt); stepSparks(dt); for (var q = parts.length - 1; q >= 0; q--) { if (!stepPart(parts[q], dt)) parts.splice(q, 1); else drawPart(parts[q]); } cv.style.zIndex = 50; cv.style.opacity = 1; return; }
     if (!on && !forced) { parts.length = 0; sparks.length = 0; hearts.length = 0; rockets.length = 0; steam.length = 0; sleigh = null; bats = []; return; }
+    if (opts.quiet && opts.quiet() && !forced) { parts.length = 0; sparks.length = 0; steam.length = 0; sleigh = null; bats = []; return; }
     var th = theme(), T = THEMES[th], mode = opts.getMode ? opts.getMode() : "home", idle = mode === "ambient";
     var calm = ["games", "setup", "idleset", "drawer", "sheet"].indexOf(mode) >= 0;
     cv.style.opacity = calm ? 0.45 : 1;
@@ -397,7 +401,8 @@
     stepRockets(dt); stepSparks(dt);
     if (sleigh) drawSleigh(dt);
     stepHearts(dt);
-    cv.style.zIndex = dropping ? 90 : 45;
+    cv.style.zIndex = dropping ? 90 : party ? 50 : 45;
+    if (party) cv.style.opacity = 1;
     cx.globalAlpha = 1;
   }
 
@@ -424,6 +429,12 @@
       if (id === "valentine") heartBurst();
     },
     stopPreview: function () { forced = null; },
+    /** Confetti and fireworks for birthdays and game night winners, whatever the season. */
+    celebrate: function () {
+      partyUntil = Date.now() + 25000;
+      for (var i = 0; i < 90; i++) parts.push(spawn("confetti", i < 30));
+      for (var j = 0; j < 4; j++) setTimeout(function () { launch(); }, j * 400);
+    },
     /** Called on every remote press. */
     onKey: function () {
       if (opts.fxOn && !opts.fxOn() && !forced) return;

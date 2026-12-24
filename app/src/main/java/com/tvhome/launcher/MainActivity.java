@@ -32,6 +32,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private AppRepo repo;
     private PhotoRepo photos;
+    private LocalServer phonePage;
+    private volatile String phoneState = "{}";
     private boolean pageReady = false;
 
     private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
@@ -43,6 +45,11 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         repo = new AppRepo(this);
         photos = new PhotoRepo(this);
+        phonePage = new LocalServer(this, new LocalServer.Handler() {
+            @Override public String state() { return phoneState; }
+            @Override public void save(String json) { callJs("window.tvPhoneSave && tvPhoneSave(" + JSONObject.quote(json) + ")"); }
+        });
+        phonePage.start();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
         web = new WebView(this);
@@ -130,6 +137,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         try { unregisterReceiver(packagesChanged); } catch (Exception ignored) {}
+        if (phonePage != null) phonePage.stop();
         web.destroy();
         super.onDestroy();
     }
@@ -213,6 +221,39 @@ public class MainActivity extends Activity {
                 InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
                 if (imm != null) imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
             });
+        }
+
+        /** Where the phone setup page is: {"ip":"192.168.1.57","port":8765,"pin":"1234"}. */
+        @JavascriptInterface public String phoneInfo() {
+            try { return new JSONObject().put("ip", LocalServer.lanAddress()).put("port", phonePage.port()).put("pin", phonePage.pin()).toString(); }
+            catch (Exception e) { return "{}"; }
+        }
+
+        /** The page keeps the phone setup page's copy of its settings current. */
+        @JavascriptInterface public void setPhoneState(String json) { phoneState = json == null ? "{}" : json; }
+
+        /** Fetches weather and game scores for the page (only from these sites), then calls tvFetched(id, ok, text). */
+        @JavascriptInterface public void fetchText(final String url, final String id) {
+            new Thread(() -> {
+                boolean ok = false; String text = "";
+                try {
+                    java.net.URL u = new java.net.URL(url);
+                    String host = u.getHost();
+                    if (!"https".equals(u.getProtocol()) || !(host.equals("api.open-meteo.com") || host.equals("geocoding-api.open-meteo.com") || host.equals("site.api.espn.com")))
+                        throw new Exception("not allowed");
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
+                    c.setConnectTimeout(12000); c.setReadTimeout(15000);
+                    c.setRequestProperty("Accept", "application/json");
+                    if (c.getResponseCode() == 200) {
+                        java.io.InputStream in = c.getInputStream();
+                        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+                        while ((n = in.read(buf)) > 0 && b.size() < 4_000_000) b.write(buf, 0, n);
+                        in.close(); text = b.toString("UTF-8"); ok = true;
+                    }
+                    c.disconnect();
+                } catch (Exception ignored) {}
+                callJs("window.tvFetched && tvFetched(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(text) + ")");
+            }).start();
         }
 
         @JavascriptInterface public String version() {
