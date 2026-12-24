@@ -15,3 +15,15 @@ jobs:
         env:
           ALBUM: ${{ secrets.TVHOME_TEST_ALBUM }}
         run: python3 tools/icloud_check.py
+      - name: Run the TV app's own photo code
+        env:
+          ALBUM: ${{ secrets.TVHOME_TEST_ALBUM }}
+        run: |
+          curl -sSfL -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          mkdir -p /tmp/jc
+          javac -d /tmp/jc -cp /tmp/json.jar \
+            tools/javacheck/android/content/*.java \
+            tools/javacheck/com/tvhome/launcher/RunPhotoRepo.java \
+            app/src/main/java/com/tvhome/launcher/PhotoRepo.java
+          # Android lets apps set the Origin header; desktop Java needs this switch to do the same.
+          java -Dsun.net.http.allowRestrictedHeaders=true -cp /tmp/jc:/tmp/json.jar com.tvhome.launcher.RunPhotoRepo

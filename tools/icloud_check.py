@@ -169,6 +169,6 @@ if picked:
         req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=30) as resp:
             b = resp.read()
-            print(f"  download: HTTP {resp.status}, {len(b)} bytes, {resp.headers.get('Content-Type')}, starts JPEG: {b[:2] == b'\\xff\\xd8'}")
+            print(f"  download: HTTP {resp.status}, {len(b)} bytes, {resp.headers.get('Content-Type')}, starts JPEG: {b[:2] == bytes([255, 216])}")
     except Exception as e:
         print("  download failed:", type(e).__name__, str(e)[:120])
