@@ -318,6 +318,7 @@
 <script src="music.js"></script>
 <script src="games.js"></script>
 <script src="seasons.js"></script>
+<script src="extras.js"></script>
 <script>
 (function () {
   "use strict";
@@ -743,6 +744,13 @@
   function status(msg, cls) { var s = $("setupStatus"); s.textContent = msg; s.className = "status" + (cls ? " " + cls : ""); }
   function startEditing() { editing = true; var f = $("albumField"); f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} if (TV.showKeyboard) TV.showKeyboard(); }
   function stopEditing() { editing = false; $("albumField").blur(); }
+  function setAlbumFromPhone(link) {
+    link = String(link || "").trim();
+    if (!link) { st.album = null; st.albumUrl = ""; st.albumRemoved = true; save(); photos = []; order = []; pinfo.err = ""; drawFlash(); return; }
+    var tok = albumToken(link); if (!tok) return;
+    st.album = tok; st.albumUrl = link; st.albumRemoved = false; save();
+    photos = []; order = []; pinfo.loading = false; refreshPhotos();
+  }
   function saveAlbum() {
     var raw = $("albumField").value, tok = albumToken(raw);
     if (!tok) return status("That doesn't look like a shared album link. Paste the whole link from Share Link.", "err");
@@ -780,54 +788,62 @@
     if (typeof d.fx !== "boolean") d.fx = true;
     if (typeof d.sounds !== "boolean") d.sounds = true;
     if (!(d.pv >= 0 && d.pv < Seasons.PREVIEWS.length)) d.pv = 0;
+    if (!d.scene) d.scene = "auto";
     return d;
   }
   var ir = 0, previewing = false;
   function openIdleSettings() { mode = "idleset"; ir = 0; $("idleset").classList.add("on"); drawIdle(); render(); }
   // Rows: [label, value, note, kind]. kind "pick" changes with ◀ ▶, "ok" acts on OK, "both" does both.
+  var SCENES = [["auto", "Automatic", "Fireplace on winter evenings and over Christmas, otherwise your photos"], ["photos", "Photos", "Your shared album as a slideshow"], ["fire", "Fireplace", "A crackling fire with your music"], ["plain", "Clock and questions", "Big clock with a conversation starter"]];
+  function sceneIndex(id) { for (var i = 0; i < SCENES.length; i++) if (SCENES[i][0] === id) return i; return 0; }
+  // Rows: [id, label, value, note, kind]. kind "pick" changes with ◀ ▶, "ok" acts on OK, "both" does both.
   function idleRows() {
-    var d = idle(), st0 = Music.station(d.music), pv = Seasons.THEMES[Seasons.PREVIEWS[d.pv]];
+    var d = idle(), st0 = Music.station(d.music), pv = Seasons.THEMES[Seasons.PREVIEWS[d.pv]], sc = SCENES[sceneIndex(d.scene)];
     return [
-      ["Starts after", d.after + " minutes untouched", "", "pick"],
-      ["Music", st0.name, st0.sub, "pick"],
-      ["Volume", VOLS[d.vol][0], "", "pick"],
-      ["Keep TV awake", AWAKE[d.awake][1], "Then the TV is allowed to sleep as usual", "pick"],
-      ["Preview music", previewing ? "Playing… press OK to stop" : "Press OK to hear it", "", "ok"],
-      ["Seasonal effects", d.fx ? "On" : "Off", "Right now: " + Seasons.currentName(), "pick"],
-      ["Holiday sounds", d.sounds ? "On" : "Off", "Sleigh bells, fireworks, little chimes", "pick"],
-      ["Preview a holiday", pv.name, "OK to see it for 40 seconds", "both"]
+      ["after", "Starts after", d.after + " minutes untouched", "", "pick"],
+      ["scene", "Idle scene", sc[1], sc[2], "pick"],
+      ["music", "Music", st0.name, st0.sub, "pick"],
+      ["vol", "Volume", VOLS[d.vol][0], "", "pick"],
+      ["awake", "Keep TV awake", AWAKE[d.awake][1], "Then the TV is allowed to sleep as usual", "pick"],
+      ["previewMusic", "Preview music", previewing ? "Playing… press OK to stop" : "Press OK to hear it", "", "ok"],
+      ["fx", "Seasonal effects", d.fx ? "On" : "Off", "Right now: " + Seasons.currentName(), "pick"],
+      ["sounds", "Holiday sounds", d.sounds ? "On" : "Off", "Sleigh bells, fireworks, fire crackle, rain", "pick"],
+      ["sphere", "Sphere birthdays", Extras.sphereOn() ? "Shown on home" : "Hidden", Extras.sphereCount() + " people from Porchside. Hide it when you have company.", "pick"],
+      ["pv", "Preview a holiday", pv.name, "OK to see it for 40 seconds", "both"]
     ];
   }
   function drawIdle() {
     var rows = idleRows(), box = $("idleRows"); box.innerHTML = "";
     rows.forEach(function (r, i) {
       var row = el("div", "r" + (i === ir ? " focus" : ""));
-      row.appendChild(el("div", "l", r[0]));
-      var v = el("div", "v", r[1]); if (r[2]) v.appendChild(el("small", null, r[2])); row.appendChild(v);
-      if (r[3] !== "ok") row.appendChild(el("div", "arw", "◀ ▶"));
+      row.appendChild(el("div", "l", r[1]));
+      var v = el("div", "v", r[2]); if (r[3]) v.appendChild(el("small", null, r[3])); row.appendChild(v);
+      if (r[4] !== "ok") row.appendChild(el("div", "arw", "◀ ▶"));
       box.appendChild(row);
     });
     var f = box.querySelector(".focus"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "nearest" });
   }
   function idleKey(k) {
-    var d = idle(), n = idleRows().length;
+    var d = idle(), rows = idleRows(), id = rows[ir][0];
     if (k === "back" || k === "menu") { if (previewing) { Music.stop(); previewing = false; } save(); close("idleset"); poke(); return; }
     if (k === "up") ir = Math.max(0, ir - 1);
-    else if (k === "down") ir = Math.min(n - 1, ir + 1);
+    else if (k === "down") ir = Math.min(rows.length - 1, ir + 1);
     else if (k === "left" || k === "right") {
       var dir = k === "left" ? -1 : 1, wrap = function (i, m) { return (i + m) % m; };
-      if (ir === 0) d.after = AFTER[wrap(AFTER.indexOf(d.after) + dir, AFTER.length)];
-      else if (ir === 1) { var l = Music.list(), i = l.indexOf(Music.station(d.music)); d.music = l[wrap((i < 0 ? 0 : i) + dir, l.length)].id; }
-      else if (ir === 2) d.vol = wrap(d.vol + dir, VOLS.length);
-      else if (ir === 3) d.awake = wrap(d.awake + dir, AWAKE.length);
-      else if (ir === 5) d.fx = !d.fx;
-      else if (ir === 6) d.sounds = !d.sounds;
-      else if (ir === 7) d.pv = wrap(d.pv + dir, Seasons.PREVIEWS.length);
+      if (id === "after") d.after = AFTER[wrap(AFTER.indexOf(d.after) + dir, AFTER.length)];
+      else if (id === "scene") d.scene = SCENES[wrap(sceneIndex(d.scene) + dir, SCENES.length)][0];
+      else if (id === "music") { var l = Music.list(), i = l.indexOf(Music.station(d.music)); d.music = l[wrap((i < 0 ? 0 : i) + dir, l.length)].id; }
+      else if (id === "vol") d.vol = wrap(d.vol + dir, VOLS.length);
+      else if (id === "awake") d.awake = wrap(d.awake + dir, AWAKE.length);
+      else if (id === "fx") d.fx = !d.fx;
+      else if (id === "sounds") d.sounds = !d.sounds;
+      else if (id === "sphere") Extras.setSphereOn(!Extras.sphereOn());
+      else if (id === "pv") d.pv = wrap(d.pv + dir, Seasons.PREVIEWS.length);
       save();
-      if (previewing && (ir === 1 || ir === 2)) { Music.stop(); setTimeout(function () { if (previewing) Music.play(d.music, VOLS[d.vol][1]); }, 2100); }
+      if (previewing && (id === "music" || id === "vol")) { Music.stop(); setTimeout(function () { if (previewing) Music.play(d.music, VOLS[d.vol][1]); }, 2100); }
     } else if (k === "ok") {
-      if (ir === 4) { previewing = !previewing; if (previewing) Music.play(d.music, VOLS[d.vol][1]); else Music.stop(); }
-      else if (ir === 7) { save(); close("idleset"); Seasons.preview(Seasons.PREVIEWS[d.pv]); return; }
+      if (id === "previewMusic") { previewing = !previewing; if (previewing) Music.play(d.music, VOLS[d.vol][1]); else Music.stop(); }
+      else if (id === "pv") { save(); close("idleset"); Seasons.preview(Seasons.PREVIEWS[d.pv]); return; }
     }
     drawIdle();
   }
@@ -872,7 +888,10 @@
       g.appendChild(t); gridItems.push({ kind: "app", pkg: a.pkg });
     });
     g.appendChild(softTile("✦", "Photos")); gridItems.push({ kind: "photos" });
-    g.appendChild(softTile("☾", "Idle & seasons")); gridItems.push({ kind: "idleset" });
+    g.appendChild(softTile("☏", "Phone setup")); gridItems.push({ kind: "phone" });
+    g.appendChild(softTile("♨", "Fireplace")); gridItems.push({ kind: "fire" });
+    g.appendChild(softTile("☾", "Good night")); gridItems.push({ kind: "night" });
+    g.appendChild(softTile("✱", "Idle & seasons")); gridItems.push({ kind: "idleset" });
     g.appendChild(softTile("♟", "Games")); gridItems.push({ kind: "games" });
     if (native && !TV.isTakeoverOn()) { g.appendChild(softTile("⚑", "Finish setup")); gridItems.push({ kind: "takeover" }); }
     g.appendChild(softTile("⚙", "Settings")); gridItems.push({ kind: "settings" });
@@ -897,6 +916,8 @@
       else if (it.kind === "amazon") TV.openAmazonHome(); else if (it.kind === "takeover") TV.openAccessibilitySettings();
       else if (it.kind === "photos") { $("drawer").classList.remove("on"); return openSetup(); }
       else if (it.kind === "idleset") { $("drawer").classList.remove("on"); return openIdleSettings(); }
+      else if (it.kind === "phone") { $("drawer").classList.remove("on"); mode = "home"; render(); return Extras.showPhoneSetup(); }
+      else if (it.kind === "fire" || it.kind === "night") { $("drawer").classList.remove("on"); mode = "home"; return openAmbient(it.kind); }
       else if (it.kind === "games") { $("drawer").classList.remove("on"); return openGames(); }
     } else if (k === "menu" && gridItems[gi].kind === "app") return openSheet(gridItems[gi].pkg, "drawer");
     drawGrid();
@@ -939,24 +960,38 @@
 
   // ---------------- Idle screen ----------------
   var awakeTimer = null;
-  function openAmbient() {
+  function openAmbient(forceScene) {
     if (mode === "ambient" || mode === "mem" || mode === "setup" || mode === "idleset" || sheet) return;
     if (mode === "games") { if (Games.busy()) return poke(); Games.close(); }
     clearTimeout(pickTimer); ["talk", "pick", "drawer"].forEach(function (n) { $(n).classList.remove("on"); });
     mode = "ambient"; moving = false; zone = lastTop = "card"; render();
     var a = $("ambient"), h = new Date().getHours();
     a.classList.toggle("dim", h >= 23 || h < 5);
-    a.classList.toggle("photos", order.length > 0);
+    var d = idle(), hours = AWAKE[d.awake][0];
+    var scene = forceScene || Extras.scene(d.scene, order.length > 0);
+    a.classList.toggle("photos", scene === "photos");
+    a.classList.toggle("scene", scene === "fire" || scene === "night");
+    a.classList.toggle("fire", scene === "fire"); a.classList.toggle("night", scene === "night");
     a.classList.add("on");
     clearInterval(ambientQTimer);
-    // Music and stay-awake for as long as the person chose
-    var d = idle(), hours = AWAKE[d.awake][0];
-    Music.play(d.music, VOLS[d.vol][1]);
     if (TV.keepAwake) TV.keepAwake(true);
     clearTimeout(awakeTimer);
-    if (hours) awakeTimer = setTimeout(function () { Music.stop(); if (TV.keepAwake) TV.keepAwake(false); }, hours * 3600 * 1000);
-    if (order.length) { ambShow.go(flashIdx); ambShow.play(15000); return; }
+    if (scene === "night") {
+      // Good night: no music, its own soft sound, then the TV is allowed to sleep.
+      Extras.startScene("night", a, { sounds: d.sounds, onSleep: function () { if (TV.keepAwake) TV.keepAwake(false); } });
+      return;
+    }
+    // Music and stay-awake for as long as the person chose
+    Music.play(d.music, VOLS[d.vol][1]);
+    if (hours) awakeTimer = setTimeout(function () { Music.stop(); Extras.stopScene(); if (TV.keepAwake) TV.keepAwake(false); }, hours * 3600 * 1000);
+    if (scene === "photos") { ambShow.go(flashIdx); ambShow.play(15000); return; }
     var cat = st.cat === DECK.length - 1 ? 0 : st.cat, i = cardIndex(cat);
+    if (scene === "fire") {
+      Extras.startScene("fire", a, { sounds: d.sounds });
+      $("ambK").textContent = "By the fire"; $("ambV").textContent = qOf(cat, i); $("ambP").textContent = "";
+      ambientQTimer = setInterval(function () { i++; $("ambV").textContent = qOf(cat, i); }, 90000);
+      return;
+    }
     $("aQ").textContent = qOf(cat, i);
     ambientQTimer = setInterval(function () {
       i++; var q = $("aQ"); q.classList.add("out");
@@ -964,7 +999,8 @@
     }, 90000);
   }
   function wake() {
-    clearTimeout(awakeTimer); Music.stop(); if (TV.keepAwake) TV.keepAwake(false);
+    clearTimeout(awakeTimer); Music.stop(); Extras.stopScene(); if (TV.keepAwake) TV.keepAwake(false);
+    $("ambient").classList.remove("scene", "fire", "night");
     clearInterval(ambientQTimer); ambShow.stop(); $("ambient").classList.remove("on"); mode = "home"; render(); }
   function poke() { clearTimeout(idleTimer); idleTimer = setTimeout(openAmbient, (st && st.idle && st.idle.after ? st.idle.after : 3) * 60 * 1000); }
 
@@ -986,6 +1022,7 @@
     poke();
     Seasons.onKey(k);
     if (mode === "ambient") return wake();
+    if (Extras.onKey(k)) return;
     if (sheet) return sheetKey(k);
     if (mode === "talk") return talkKey(k);
     if (mode === "mem") return memKey(k);
@@ -1042,6 +1079,8 @@
       launch: function (p) { console.log("launch " + p); }, openSettings: function () {}, openAmazonHome: function () {},
       isTakeoverOn: function () { return true; }, openAccessibilitySettings: function () {}, showKeyboard: function () {},
       keepAwake: function (on) { window.__awake = on; },
+      phoneInfo: function () { return JSON.stringify({ ip: "192.168.1.57", port: 8765, pin: "4821" }); },
+      setPhoneState: function (j) { window.__phoneState = j; },
       getCachedPhotos: function () { return ""; }, defaultAlbum: function () { return window.MOCK_DEFAULT_ALBUM || ""; },
       loadPhotos: function (tok) {
         setTimeout(function () {
@@ -1059,11 +1098,18 @@
 
   memShow = makeShow($("memShow"), function (i) { setMemo("mem", i, true); });
   ambShow = makeShow($("ambShow"), function (i) { setMemo("amb", i, memShow && i % 2 === 0); });
+  Extras.start({
+    TV: TV,
+    getMode: function () { return sheet ? "sheet" : mode; },
+    getAlbumUrl: function () { return st.albumUrl || ""; },
+    setAlbum: setAlbumFromPhone
+  });
   Seasons.start({
     getMode: function () { return sheet ? "sheet" : mode; },
     fxOn: function () { return idle().fx; },
     soundsOn: function () { return idle().sounds; },
-    musicOn: function () { return Music.playing() !== "off"; }
+    musicOn: function () { return Music.playing() !== "off"; },
+    quiet: function () { return mode === "ambient" && $("ambient").classList.contains("night"); }
   });
   tick(); setInterval(tick, 15000);
   setInterval(function () { if (mode === "home" && order.length) { flashIdx = (flashIdx + 1) % order.length; drawFlash(); } }, 30000);

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TV Home setup</title>
+<style>
+  :root { --bg: #120c1c; --card: #1d1628; --line: #33294a; --ink: #f7efe6; --soft: #b8aec6; --acc: #ff9a62; --ok: #8ef0ad; --bad: #ff9c8f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 18px 16px 120px; max-width: 680px; margin: 0 auto; }
+  h1 { font: 400 30px/1.15 Georgia, "New York", serif; margin: 6px 0 4px; }
+  .lead { color: var(--soft); margin: 0 0 18px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .note { color: var(--soft); font-size: 14px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; color: var(--soft); margin: 10px 0 4px; }
+  input, select { width: 100%; font: inherit; color: var(--ink); background: #0f0a17; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  input[type=checkbox] { width: auto; transform: scale(1.3); margin-right: 8px; }
+  .row { display: grid; grid-template-columns: 1fr 120px 44px; gap: 8px; margin-bottom: 8px; align-items: center; }
+  .row.three { grid-template-columns: 1fr 110px 120px 44px; }
+  .x { background: none; border: 1px solid var(--line); color: var(--bad); border-radius: 10px; height: 42px; font-size: 18px; }
+  button { font: inherit; }
+  .add { background: none; border: 1px dashed var(--line); color: var(--soft); border-radius: 10px; padding: 9px 14px; width: 100%; }
+  .check { display: flex; align-items: center; color: var(--ink); font-size: 15px; margin: 8px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); display: flex; gap: 12px; align-items: center; justify-content: center; }
+  .save { background: var(--acc); color: #1a1020; font-weight: 700; border: 0; border-radius: 999px; padding: 14px 28px; font-size: 17px; }
+  .msg { font-size: 14px; } .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
+  .pinbox { text-align: center; padding: 40px 10px; }
+  .pinbox input { font-size: 32px; letter-spacing: 12px; text-align: center; max-width: 220px; margin: 12px auto; display: block; }
+  .pill { display: inline-block; background: #2a2138; border-radius: 999px; padding: 2px 10px; font-size: 13px; color: var(--soft); }
+  .small { font-size: 13px; color: var(--soft); }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+  <div id="pinView" class="pinbox">
+    <h1>TV Home</h1>
+    <p class="lead">Enter the 4-digit PIN shown on the TV under <b>More → Phone setup</b>.</p>
+    <input id="pin" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••">
+    <button class="save" id="pinGo">Connect</button>
+    <p class="msg" id="pinMsg"></p>
+  </div>
+
+  <div id="main" class="hide">
+    <h1>TV Home setup</h1>
+    <p class="lead">Changes go straight to the TV when you tap Save. This page only works on your home Wi-Fi.</p>
+
+    <section>
+      <h2>Family birthdays &amp; anniversaries</h2>
+      <p class="note">On the day, the TV celebrates with your name and confetti, and counts down the week before.</p>
+      <div id="family"></div>
+      <button class="add" id="addFamily">+ Add a date</button>
+    </section>
+
+    <section>
+      <h2>Countdowns</h2>
+      <p class="note">Things to look forward to, shown on the home screen: trips, visits, game days.</p>
+      <div id="countdowns"></div>
+      <button class="add" id="addCountdown">+ Add a countdown</button>
+    </section>
+
+    <section>
+      <h2>Sphere birthdays from Porchside</h2>
+      <p class="note">In Porchside, open <b>Settings &amp; import</b> and use <b>Export for Lofty</b> (it includes birthdays and home purchase dates; <b>Export contacts CSV</b> has birthdays only), then choose that file here. Your browser reads the file on this device. The TV receives only each person's <b>first name, last initial, birthday (month and day)</b> and <b>home purchase date</b>. No phone numbers, emails or addresses are sent.</p>
+      <input type="file" id="csv" accept=".csv,text/csv">
+      <p class="small" id="csvInfo"></p>
+      <label class="check"><input type="checkbox" id="sphereOn">Show sphere birthdays and home anniversaries on the home screen</label>
+      <label>How names appear on the TV</label>
+      <select id="sphereFormat"><option value="initial">First name + last initial (Sarah J.)</option><option value="initials">Initials only (S.J.)</option></select>
+      <p class="small">On the TV now: <span class="pill" id="sphereCount">0 people</span> <button class="add" id="clearSphere" style="width:auto;margin-left:8px">Remove all from TV</button></p>
+    </section>
+
+    <section>
+      <h2>Photos</h2>
+      <p class="note">Your shared iCloud album link (Sharing Options → Anyone with the Link → Share Link).</p>
+      <input id="album" placeholder="https://photos.icloud.com/shared/album/…">
+    </section>
+
+    <section>
+      <h2>Weather &amp; Detroit teams</h2>
+      <div class="two"><div><label>City</label><input id="city" placeholder="Detroit, MI"></div>
+        <div><label>Units</label><select id="units"><option value="f">°F</option><option value="c">°C</option></select></div></div>
+      <label>Show scores on game days</label>
+      <label class="check"><input type="checkbox" data-team="nfl">Lions</label>
+      <label class="check"><input type="checkbox" data-team="nhl">Red Wings</label>
+      <label class="check"><input type="checkbox" data-team="nba">Pistons</label>
+      <label class="check"><input type="checkbox" data-team="mlb">Tigers</label>
+    </section>
+
+    <section>
+      <h2>Good night</h2>
+      <p class="note">At bedtime the idle screen turns into a dim starfield with soft sounds, then lets the TV sleep after the time you pick.</p>
+      <div class="two"><div><label>Bedtime</label><input id="bedtime" type="time" value="22:30"></div>
+        <div><label>Sounds</label><select id="nightSound"><option value="rain">Gentle rain</option><option value="fire">Crackling fire</option><option value="off">Quiet</option></select></div></div>
+      <label>Let the TV sleep after</label>
+      <select id="nightFor"><option value="20">20 minutes</option><option value="45">45 minutes</option><option value="90">1½ hours</option></select>
+      <label class="check"><input type="checkbox" id="nightOn">Use good-night mode</label>
+    </section>
+  </div>
+
+  <div class="bar hide" id="bar"><button class="save" id="save">Save to TV</button><span class="msg" id="msg"></span></div>
+
+<script>
+(function () {
+  "use strict";
+  var pin = "", st = {}, pendingSphere = null;
+  function $(id) { return document.getElementById(id); }
+  try { pin = localStorage.getItem("tvhome.pin") || ""; } catch (e) {}
+
+  function api(method, path, body) {
+    return fetch(path, { method: method, headers: { "X-Pin": pin, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ("Error " + r.status)); return j; }); });
+  }
+  function connect() {
+    $("pinMsg").textContent = "";
+    api("GET", "/api/state").then(function (s) {
+      try { localStorage.setItem("tvhome.pin", pin); } catch (e) {}
+      st = s || {}; fill();
+      $("pinView").classList.add("hide"); $("main").classList.remove("hide"); $("bar").classList.remove("hide");
+    }).catch(function (e) { $("pinMsg").className = "msg bad"; $("pinMsg").textContent = e.message; $("pinView").classList.remove("hide"); });
+  }
+  $("pinGo").onclick = function () { pin = $("pin").value.trim(); connect(); };
+  $("pin").onkeyup = function (e) { if (e.key === "Enter" || this.value.length === 4) { pin = this.value.trim(); connect(); } };
+  if (pin) connect();
+
+  // ---------- dates ----------
+  function mmdd(v) {           // accepts 3/14, 03/14/1990, 1990-03-14 → "--03-14" or "1990-03-14"
+    v = String(v || "").trim(); if (!v) return "";
+    var m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + "-" + p2(m[2]) + "-" + p2(m[3]);
+    m = v.match(/^(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?$/);
+    if (!m) return "";
+    var y = m[3] ? (m[3].length === 2 ? (Number(m[3]) > 30 ? "19" : "20") + m[3] : m[3]) : "";
+    return (y ? y : "-") + "-" + p2(m[1]) + "-" + p2(m[2]);
+  }
+  function p2(n) { n = String(n); return n.length < 2 ? "0" + n : n; }
+  function show(d) { if (!d) return ""; var m = d.match(/^(\d{4}|-)-(\d{2})-(\d{2})$/); if (!m) return d; return m[2] + "/" + m[3] + (m[1] !== "-" ? "/" + m[1] : ""); }
+
+  function rowList(boxId, list, kinds) {
+    var box = $(boxId); box.innerHTML = "";
+    list.forEach(function (it, i) {
+      var r = document.createElement("div"); r.className = "row" + (kinds ? " three" : "");
+      var n = document.createElement("input"); n.placeholder = kinds ? "Name (e.g. Mom)" : "What (e.g. Cabin trip)"; n.value = it.name || ""; n.oninput = function () { it.name = n.value; };
+      var d = document.createElement("input"); d.placeholder = kinds ? "MM/DD" : "MM/DD/YYYY"; d.value = show(it.date); d.onchange = function () { it.date = mmdd(d.value); d.value = show(it.date); };
+      r.appendChild(n); r.appendChild(d);
+      if (kinds) {
+        var k = document.createElement("select"); k.innerHTML = '<option value="birthday">Birthday</option><option value="anniversary">Anniversary</option>'; k.value = it.kind || "birthday"; k.onchange = function () { it.kind = k.value; };
+        r.appendChild(k);
+      }
+      var x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.onclick = function () { list.splice(i, 1); rowList(boxId, list, kinds); };
+      r.appendChild(x); box.appendChild(r);
+    });
+  }
+  $("addFamily").onclick = function () { st.family.push({ name: "", date: "", kind: "birthday" }); rowList("family", st.family, true); };
+  $("addCountdown").onclick = function () { st.countdowns.push({ name: "", date: "" }); rowList("countdowns", st.countdowns, false); };
+
+  // ---------- Porchside CSV (read here, only names and dates leave this device) ----------
+  function parseCSV(text) {
+    var rows = [], row = [], f = "", q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return String(x).trim(); }); });
+  }
+  $("csv").onchange = function () {
+    var file = this.files[0]; if (!file) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var rows = parseCSV(String(rd.result).replace(/^\uFEFF/, ""));
+      if (rows.length < 2) { $("csvInfo").textContent = "That file looks empty."; return; }
+      var h = rows[0].map(function (x) { return String(x).toLowerCase().trim(); });
+      var col = function (re) { for (var i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
+      var cf = col(/^first/), cl = col(/^last/), cn = col(/^(full )?name$/), cb = col(/birth/), ch = col(/purchase|bought|home anniversary/);
+      if (cb < 0 && ch < 0) { $("csvInfo").textContent = "Couldn't find a Birthday or Home Purchase Date column in that file."; return; }
+      var people = [];
+      rows.slice(1).forEach(function (r) {
+        var first = cf >= 0 ? r[cf] : "", last = cl >= 0 ? r[cl] : "";
+        if (!first && cn >= 0) { var parts = String(r[cn] || "").trim().split(/\s+/); first = parts[0] || ""; last = parts.slice(1).join(" "); }
+        first = String(first || "").trim(); last = String(last || "").trim();
+        var b = cb >= 0 ? mmdd(r[cb]) : "", hd = ch >= 0 ? mmdd(r[ch]) : "";
+        if (b) b = "--" + b.slice(-5);                              // the TV never gets birth years
+        if (hd && hd.charAt(0) === "-") hd = "";                    // home anniversaries need the year
+        if (!first || (!b && !hd)) return;
+        people.push({ f: first, l: last ? last.charAt(0).toUpperCase() : "", b: b, h: hd });
+      });
+      pendingSphere = people;
+      var nb = people.filter(function (p) { return p.b; }).length, nh = people.filter(function (p) { return p.h; }).length;
+      $("csvInfo").textContent = "Ready to send " + people.length + " people (" + nb + " birthdays, " + nh + " home anniversaries). Tap Save to TV.";
+      $("sphereOn").checked = true;
+    };
+    rd.readAsText(file);
+  };
+  $("clearSphere").onclick = function () { pendingSphere = []; $("sphereCount").textContent = "0 people (after you tap Save)"; $("csvInfo").textContent = ""; };
+
+  function fill() {
+    st.family = st.family || []; st.countdowns = st.countdowns || [];
+    rowList("family", st.family, true); rowList("countdowns", st.countdowns, false);
+    $("sphereOn").checked = !!st.sphereOn; $("sphereFormat").value = st.sphereFormat || "initial";
+    $("sphereCount").textContent = (st.sphereCount || 0) + " people";
+    $("album").value = st.album || "";
+    $("city").value = st.city || ""; $("units").value = st.units || "f";
+    var teams = st.teams || [];
+    Array.prototype.forEach.call(document.querySelectorAll("[data-team]"), function (c) { c.checked = teams.indexOf(c.dataset.team) >= 0; });
+    $("bedtime").value = st.bedtime || "22:30"; $("nightSound").value = st.nightSound || "rain"; $("nightFor").value = String(st.nightFor || 45);
+    $("nightOn").checked = st.nightOn !== false;
+  }
+
+  $("save").onclick = function () {
+    var out = {
+      family: st.family.filter(function (x) { return x.name && x.date; }),
+      countdowns: st.countdowns.filter(function (x) { return x.name && x.date; }),
+      sphereOn: $("sphereOn").checked, sphereFormat: $("sphereFormat").value,
+      album: $("album").value.trim(),
+      city: $("city").value.trim(), units: $("units").value,
+      teams: Array.prototype.filter.call(document.querySelectorAll("[data-team]"), function (c) { return c.checked; }).map(function (c) { return c.dataset.team; }),
+      bedtime: $("bedtime").value, nightSound: $("nightSound").value, nightFor: Number($("nightFor").value), nightOn: $("nightOn").checked
+    };
+    if (pendingSphere) out.sphere = pendingSphere;
+    $("msg").className = "msg"; $("msg").textContent = "Saving…";
+    api("POST", "/api/save", out).then(function () {
+      $("msg").className = "msg ok"; $("msg").textContent = "Saved. Check the TV ✓";
+      if (pendingSphere) { $("sphereCount").textContent = pendingSphere.length + " people"; pendingSphere = null; $("csv").value = ""; }
+    }).catch(function (e) { $("msg").className = "msg bad"; $("msg").textContent = e.message; });
+  };
+})();
+</script>
+</body>
+</html>

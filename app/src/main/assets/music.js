@@ -12,7 +12,8 @@
     { id: "folkfwd", name: "Folk Forward", sub: "Indie folk and acoustic · SomaFM", url: "https://ice1.somafm.com/folkfwd-128-mp3" },
     { id: "bootliquor", name: "Boot Liquor", sub: "Americana and roots · SomaFM", url: "https://ice1.somafm.com/bootliquor-128-mp3" },
     { id: "secretagent", name: "Secret Agent", sub: "Lounge and spy-movie cool · SomaFM", url: "https://ice1.somafm.com/secretagent-128-mp3" },
-    { id: "dronezone", name: "Drone Zone", sub: "Slow, spacey ambient · SomaFM", url: "https://ice1.somafm.com/dronezone-128-mp3" }
+    { id: "dronezone", name: "Drone Zone", sub: "Slow, spacey ambient · SomaFM", url: "https://ice1.somafm.com/dronezone-128-mp3" },
+    { id: "indiepop", name: "Indie Pop Rocks!", sub: "Upbeat indie pop, used for game night · SomaFM", url: "https://ice1.somafm.com/indiepop-128-mp3" }
   ];
 
   var audio = null, fadeTimer = null, current = "off", target = 0.35, onError = null;
@@ -135,6 +136,12 @@
       if (a) fadeTo(function () { return a.volume; }, function (v) { a.volume = Math.max(0, v); }, 0, 2000, stopNow);
       else if (t) fadeTo(function () { return t.master.gain.value; }, function (v) { t.master.gain.value = Math.max(0, v); }, 0, 2000, stopNow);
     },
-    playing: function () { return current; }
+    playing: function () { return current; },
+    /** Lowers the music while something else (a game melody) plays. */
+    duck: function (on) {
+      var v = on ? target * 0.12 : target;
+      if (audio) audio.volume = Math.max(0, Math.min(1, v));
+      if (tones) tones.master.gain.value = v * 1.4;
+    }
   };
 })();
