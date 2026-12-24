@@ -256,6 +256,12 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Opens a web page (like NORAD Tracks Santa) in the TV's browser. */
+        @JavascriptInterface public void openUrl(final String url) {
+            if (url == null || !url.startsWith("https://")) return;
+            runOnUiThread(() -> start(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))));
+        }
+
         @JavascriptInterface public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
             catch (Exception e) { return "?"; }

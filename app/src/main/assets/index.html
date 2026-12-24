@@ -319,6 +319,7 @@
 <script src="games.js"></script>
 <script src="seasons.js"></script>
 <script src="extras.js"></script>
+<script src="santa.js"></script>
 <script>
 (function () {
   "use strict";
@@ -498,6 +499,7 @@
     });
     dock.appendChild(el("div", "sep"));
     if (st.favs.length >= 2) { dockItems.push({ kind: "pick", cap: "<b>Pick for us</b>: no scrolling, the TV chooses" }); dock.appendChild(softTile("⚄", "Pick for us")); }
+    if (SantaTracker.showInDock()) { dockItems.push({ kind: "santa", cap: "<b>Santa Tracker</b>: where is he right now?" }); dock.appendChild(softTile("✶", "Santa")); }
     dockItems.push({ kind: "games", cap: "<b>Game night</b>: trivia, charades and more, with just the remote" }); dock.appendChild(softTile("♟", "Games"));
     dockItems.push({ kind: "ideas", cap: "<b>Off-screen ideas</b> for tonight" }); dock.appendChild(softTile("☼", "Ideas"));
     dockItems.push({ kind: "more", cap: "<b>All apps</b>, photos and settings" }); dock.appendChild(softTile("⋯", "More"));
@@ -682,6 +684,7 @@
     else if (it.kind === "pick") openPick();
     else if (it.kind === "ideas") openTalk(DECK.length - 1, today);
     else if (it.kind === "games") openGames();
+    else if (it.kind === "santa") openSanta();
     else if (it.kind === "more") openDrawer();
   }
 
@@ -954,6 +957,10 @@
     drawSheet();
   }
 
+  function openSanta() {
+    mode = "santa"; render();
+    SantaTracker.open(function () { mode = "home"; render(); poke(); }, { openUrl: function (u) { if (TV.openUrl) TV.openUrl(u); } });
+  }
   function openGames() { mode = "games"; render(); Games.open(function () { mode = "home"; drawFlash(); render(); poke(); }); }
 
   function close(name) { $(name).classList.remove("on"); mode = "home"; drawFlash(); render(); }
@@ -961,14 +968,15 @@
   // ---------------- Idle screen ----------------
   var awakeTimer = null;
   function openAmbient(forceScene) {
-    if (mode === "ambient" || mode === "mem" || mode === "setup" || mode === "idleset" || sheet) return;
+    if (mode === "ambient" || mode === "mem" || mode === "setup" || mode === "idleset" || mode === "santa" || sheet) return;
     if (mode === "games") { if (Games.busy()) return poke(); Games.close(); }
     clearTimeout(pickTimer); ["talk", "pick", "drawer"].forEach(function (n) { $(n).classList.remove("on"); });
     mode = "ambient"; moving = false; zone = lastTop = "card"; render();
     var a = $("ambient"), h = new Date().getHours();
     a.classList.toggle("dim", h >= 23 || h < 5);
     var d = idle(), hours = AWAKE[d.awake][0];
-    var scene = forceScene || Extras.scene(d.scene, order.length > 0);
+    var scene = forceScene || (d.fx && SantaTracker.season() ? "santa" : Extras.scene(d.scene, order.length > 0));
+    a.classList.toggle("santa-scene", scene === "santa");
     a.classList.toggle("photos", scene === "photos");
     a.classList.toggle("scene", scene === "fire" || scene === "night");
     a.classList.toggle("fire", scene === "fire"); a.classList.toggle("night", scene === "night");
@@ -985,6 +993,7 @@
     Music.play(d.music, VOLS[d.vol][1]);
     if (hours) awakeTimer = setTimeout(function () { Music.stop(); Extras.stopScene(); if (TV.keepAwake) TV.keepAwake(false); }, hours * 3600 * 1000);
     if (scene === "photos") { ambShow.go(flashIdx); ambShow.play(15000); return; }
+    if (scene === "santa") { SantaTracker.mountIdle(a); return; }
     var cat = st.cat === DECK.length - 1 ? 0 : st.cat, i = cardIndex(cat);
     if (scene === "fire") {
       Extras.startScene("fire", a, { sounds: d.sounds });
@@ -1000,7 +1009,7 @@
   }
   function wake() {
     clearTimeout(awakeTimer); Music.stop(); Extras.stopScene(); if (TV.keepAwake) TV.keepAwake(false);
-    $("ambient").classList.remove("scene", "fire", "night");
+    $("ambient").classList.remove("scene", "fire", "night", "santa-scene"); SantaTracker.unmountIdle();
     clearInterval(ambientQTimer); ambShow.stop(); $("ambient").classList.remove("on"); mode = "home"; render(); }
   function poke() { clearTimeout(idleTimer); idleTimer = setTimeout(openAmbient, (st && st.idle && st.idle.after ? st.idle.after : 3) * 60 * 1000); }
 
@@ -1029,6 +1038,7 @@
     if (mode === "setup") return setupKey(k);
     if (mode === "idleset") return idleKey(k);
     if (mode === "games") { Games.key(k); return; }
+    if (mode === "santa") { SantaTracker.key(k); return; }
     if (mode === "pick") return pickKey(k);
     if (mode === "drawer") return drawerKey(k);
     homeKey(k);
@@ -1055,6 +1065,7 @@
     memShow.stop(); ambShow.stop(); clearInterval(ambientQTimer);
     ["talk", "mem", "pick", "drawer", "setup", "idleset", "sheet", "ambient"].forEach(function (n) { $(n).classList.remove("on"); });
     if (Games.isOpen()) Games.close();
+    if (SantaTracker.isOpen()) SantaTracker.close();
     clearTimeout(awakeTimer); Music.stop(); previewing = false; if (TV.keepAwake) TV.keepAwake(false);
     mode = "home"; zone = lastTop = "card"; poke(); drawFlash(); render();
   };
@@ -1079,6 +1090,7 @@
       launch: function (p) { console.log("launch " + p); }, openSettings: function () {}, openAmazonHome: function () {},
       isTakeoverOn: function () { return true; }, openAccessibilitySettings: function () {}, showKeyboard: function () {},
       keepAwake: function (on) { window.__awake = on; },
+      openUrl: function (u) { window.__opened = u; },
       phoneInfo: function () { return JSON.stringify({ ip: "192.168.1.57", port: 8765, pin: "4821" }); },
       setPhoneState: function (j) { window.__phoneState = j; },
       getCachedPhotos: function () { return ""; }, defaultAlbum: function () { return window.MOCK_DEFAULT_ALBUM || ""; },

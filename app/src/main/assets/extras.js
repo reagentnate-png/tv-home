@@ -159,6 +159,7 @@
       if (homes.length) parts.push("⌂ " + homes.slice(0, 2).map(function (p) { var y = yr - yearOf(p.h); return sphereName(p) + " (" + y + (y === 1 ? " yr" : " yrs") + " home)"; }).join(", ") + (homes.length > 2 ? " +" + (homes.length - 2) : ""));
       if (parts.length) items.push([2, "✉", "Reach out today: " + parts.join("  ·  "), "soi"]);
     }
+    if (window.SantaTracker) { var sc = SantaTracker.chip(); if (sc) items.push([0.2, "✶", sc, "warm"]); }
     items.sort(function (a, b) { return a[0] - b[0]; });
     bar.innerHTML = "";
     items.slice(0, 5).forEach(function (it) { bar.appendChild(chip(it[1], it[2], it[3])); });
