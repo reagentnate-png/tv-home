@@ -125,17 +125,31 @@ class PhotoRepo {
     private String fetchShared(String token) throws Exception {
         String id = token.substring(3);
         String key = URLEncoder.encode(id, "UTF-8");
-        Resp r = post(CLOUDKIT + "public/records/resolve?remapEnums=true&getCurrentSyncToken=true&sharing_url_key=" + key,
-                new JSONObject().put("shortGUIDs", new JSONArray().put(new JSONObject().put("value", id).put("shouldFetchRootRecord", true))).toString(),
-                "text/plain");
-        if (r.code == 404 || r.code == 410) throw new Exception("Album not found. Check that sharing is set to “Anyone with the Link.”");
-        if (r.code != 200) throw new Exception("iCloud answered " + r.code + ".");
-        JSONArray results = new JSONObject(r.body).optJSONArray("results");
-        JSONObject album = results == null ? null : results.optJSONObject(0);
-        if (album == null || album.has("serverErrorCode"))
-            throw new Exception("Album not found. Check that sharing is set to “Anyone with the Link.”");
-        if (album.optBoolean("requireAppleLogin", false))
-            throw new Exception("This album only opens for invited people. Set sharing to “Anyone with the Link.”");
+        // Ask Apple to find the album. Try the request the iCloud web page makes, then two small variations,
+        // and keep Apple's own explanation if all of them fail.
+        String[][] tries = {
+            { CLOUDKIT + "public/records/resolve?remapEnums=true&getCurrentSyncToken=true&sharing_url_key=" + key, "https://www.icloud.com" },
+            { CLOUDKIT + "public/records/resolve?remapEnums=true&getCurrentSyncToken=true&sharing_url_key=" + key, "https://photos.icloud.com" },
+            { CLOUDKIT + "public/records/resolve?remapEnums=true&getCurrentSyncToken=true", "https://www.icloud.com" },
+        };
+        String resolveBody = new JSONObject().put("shortGUIDs", new JSONArray().put(new JSONObject().put("value", id).put("shouldFetchRootRecord", true))).toString();
+        JSONObject album = null;
+        String why = "";
+        for (String[] t : tries) {
+            Resp r = post(t[0], resolveBody, "text/plain", t[1]);
+            JSONObject a = null;
+            try {
+                JSONArray results = new JSONObject(r.body).optJSONArray("results");
+                a = results == null ? null : results.optJSONObject(0);
+            } catch (Exception ignored) {}
+            if (r.code == 200 && a != null && !a.has("serverErrorCode") && !a.optBoolean("requireAppleLogin", false)
+                    && a.optJSONObject("anonymousPublicAccess") != null) { album = a; break; }
+            // Remember the most specific explanation Apple gave.
+            if (a != null && a.optBoolean("requireAppleLogin", false)) why = "Apple says this album needs an Apple sign-in, so it isn't shared with \u201cAnyone with the Link\u201d yet.";
+            else if (a != null && a.has("serverErrorCode")) why = "Apple said: " + a.optString("serverErrorCode") + (a.optString("reason", "").isEmpty() ? "" : " (" + a.optString("reason") + ")");
+            else if (why.isEmpty()) why = "Apple answered " + r.code + (a == null ? " without album details." : " but sent no public access for this album.");
+        }
+        if (album == null) throw new Exception(why.isEmpty() ? "Apple couldn't find this album." : why);
         JSONObject access = album.optJSONObject("anonymousPublicAccess");
         JSONObject zoneIn = album.optJSONObject("zoneID");
         String partition = access == null ? "" : access.optString("databasePartition", "");
@@ -163,7 +177,7 @@ class PhotoRepo {
             JSONObject body = new JSONObject().put("query", q).put("zoneID", zone).put("resultsLimit", 100);
             if (marker != null) body.put("continuationMarker", marker);
             Resp pr = post(query, body.toString(), "text/plain");
-            if (pr.code != 200) throw new Exception("iCloud answered " + pr.code + " while listing photos.");
+            if (pr.code != 200) throw new Exception("Apple answered " + pr.code + " while listing photos" + snippet(pr.body));
             JSONObject reply = new JSONObject(pr.body);
             JSONArray records = reply.optJSONArray("records");
             if (records == null) throw new Exception("Unexpected answer from iCloud.");
@@ -250,7 +264,19 @@ class PhotoRepo {
 
     private static Resp post(String url, String json) throws Exception { return post(url, json, "application/json"); }
 
-    private static Resp post(String url, String json, String contentType) throws Exception {
+    private static Resp post(String url, String json, String contentType) throws Exception { return post(url, json, contentType, "https://www.icloud.com"); }
+
+    /** Apple's short error code from a reply, for messages on screen. */
+    private static String snippet(String body) {
+        try {
+            JSONObject o = new JSONObject(body);
+            String c = o.optString("serverErrorCode", ""), r = o.optString("reason", "");
+            if (!c.isEmpty()) return ": " + c + (r.isEmpty() ? "" : " (" + r + ")") + ".";
+        } catch (Exception ignored) {}
+        return ".";
+    }
+
+    private static Resp post(String url, String json, String contentType, String origin) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(15000);
@@ -258,7 +284,8 @@ class PhotoRepo {
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", contentType);
-        c.setRequestProperty("Origin", "https://www.icloud.com");
+        c.setRequestProperty("Origin", origin);
+        c.setRequestProperty("Accept", "application/json");
         try (OutputStream os = c.getOutputStream()) { os.write(json.getBytes("UTF-8")); }
         Resp r = new Resp();
         r.code = c.getResponseCode();
