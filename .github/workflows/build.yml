@@ -3,6 +3,7 @@ name: Build TV Home
 on:
   push:
     branches: [main]
+  pull_request:          # test-builds proposed changes; nothing is published
   workflow_dispatch:
 
 permissions:
@@ -45,6 +46,7 @@ jobs:
           path: tvhome.apk
 
       - name: Publish release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
